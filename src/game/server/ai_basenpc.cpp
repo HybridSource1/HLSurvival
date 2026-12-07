@@ -106,6 +106,9 @@ extern ConVar sk_healthkit;
 
 #include "utlbuffer.h"
 #include "gamestats.h"
+#ifdef HLSURVIVAL
+#include "hlsurvival_gamerules.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -582,6 +585,14 @@ void CAI_BaseNPC::Event_Killed( const CTakeDamageInfo &info )
 		return;
 	}
 
+#ifdef HLSURVIVAL
+	// Kill rewards and the wave's enemy count.
+	if ( HLSurvivalRules() )
+	{
+		HLSurvivalRules()->OnNPCKilled( this, info );
+	}
+#endif
+
 	Wake( false );
 	
 	//Adrian: Select a death pose to extrapolate the ragdoll's velocity.
@@ -712,6 +723,14 @@ int CAI_BaseNPC::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( !BaseClass::OnTakeDamage_Alive( info ) )
 		return 0;
+
+#ifdef HLSURVIVAL
+	// Track which players hurt us, for assist rewards.
+	if ( HLSurvivalRules() )
+	{
+		HLSurvivalRules()->OnNPCDamaged( this, info );
+	}
+#endif
 
 	if ( GetSleepState() == AISS_WAITING_FOR_THREAT )
 		Wake();
@@ -3110,17 +3129,14 @@ void CAI_BaseNPC::UpdateEfficiency( bool bInPVS )
 
 	//---------------------------------
 
-	CBasePlayer *pPlayer = AI_GetSinglePlayer(); 
-	static Vector vPlayerEyePosition;
-	static Vector vPlayerForward;
-	static int iPrevFrame = -1;
-	if ( gpGlobals->framecount != iPrevFrame )
+	// In multiplayer, judge efficiency against whichever player is closest to
+	// this NPC rather than "the" player (which is NULL with more than one).
+	CBasePlayer *pPlayer = AI_GetNearestPlayer( GetAbsOrigin() );
+	Vector vPlayerEyePosition( 0, 0, 0 );
+	Vector vPlayerForward( 0, 0, 0 );
+	if ( pPlayer )
 	{
-		iPrevFrame = gpGlobals->framecount;
-		if ( pPlayer )
-		{
-			pPlayer->EyePositionAndVectors( &vPlayerEyePosition, &vPlayerForward, NULL, NULL );
-		}
+		pPlayer->EyePositionAndVectors( &vPlayerEyePosition, &vPlayerForward, NULL, NULL );
 	}
 
 	Vector	vToNPC		= GetAbsOrigin() - vPlayerEyePosition;
@@ -3586,6 +3602,17 @@ void CAI_BaseNPC::RebalanceThinks()
 				{
 					rebalanceCandidates[iInfo].bInPVS = false;
 				}
+				else if ( !AI_IsSinglePlayer() && UTIL_GetNearestPlayer( pCandidate->GetAbsOrigin() ) )
+				{
+					// Multiplayer: rank against the nearest player to this candidate
+					CBasePlayer *pNearest = UTIL_GetNearestPlayer( pCandidate->GetAbsOrigin() );
+					Vector vNearestEye, vNearestForward;
+					pNearest->EyePositionAndVectors( &vNearestEye, &vNearestForward, NULL, NULL );
+					Vector vToCandidate = pCandidate->EyePosition() - vNearestEye;
+					rebalanceCandidates[iInfo].bInPVS = ( UTIL_FindClientInPVS( pCandidate->edict() ) != NULL );
+					rebalanceCandidates[iInfo].distPlayer = VectorNormalize( vToCandidate );
+					rebalanceCandidates[iInfo].dotPlayer = vNearestForward.Dot( vToCandidate );
+				}
 				else if ( pPlayer )
 				{
 					Vector vToCandidate = pCandidate->EyePosition() - vPlayerEyePosition;
@@ -3835,7 +3862,7 @@ void CAI_BaseNPC::SetPlayerAvoidState( void )
 
 		GetPlayerAvoidBounds( &vMins, &vMaxs );
 
-		CBasePlayer *pLocalPlayer = AI_GetSinglePlayer();
+		CBasePlayer *pLocalPlayer = AI_GetNearestPlayer( GetAbsOrigin() );
 
 		if ( pLocalPlayer )
 		{
@@ -9908,7 +9935,7 @@ CBaseEntity *CAI_BaseNPC::FindNamedEntity( const char *name, IEntityFindFilter *
 {
 	if ( !stricmp( name, "!player" ))
 	{
-		return ( CBaseEntity * )AI_GetSinglePlayer();
+		return ( CBaseEntity * )AI_GetNearestPlayer( GetAbsOrigin() );
 	}
 	else if ( !stricmp( name, "!enemy" ) )
 	{
@@ -9923,7 +9950,7 @@ CBaseEntity *CAI_BaseNPC::FindNamedEntity( const char *name, IEntityFindFilter *
 	{
 		// FIXME: look at CBaseEntity *CNPCSimpleTalker::FindNearestFriend(bool fPlayer)
 		// punt for now
-		return ( CBaseEntity * )AI_GetSinglePlayer();
+		return ( CBaseEntity * )AI_GetNearestPlayer( GetAbsOrigin() );
 	}
 	else if (!stricmp( name, "self" ))
 	{
@@ -9943,7 +9970,7 @@ CBaseEntity *CAI_BaseNPC::FindNamedEntity( const char *name, IEntityFindFilter *
 		{
 			DevMsg( "ERROR: \"player\" is no longer used, use \"!player\" in vcd instead!\n" );
 		}
-		return ( CBaseEntity * )AI_GetSinglePlayer();
+		return ( CBaseEntity * )AI_GetNearestPlayer( GetAbsOrigin() );
 	}
 	else
 	{
@@ -11309,6 +11336,9 @@ CAI_BaseNPC::CAI_BaseNPC(void)
  :	m_UnreachableEnts( 0, 4 ),
     m_bDeferredNavigation( false )
 {
+#ifdef HLSURVIVAL
+	m_nSurvivalDamagerMask = 0;
+#endif
 	m_pMotor = NULL;
 	m_pMoveProbe = NULL;
 	m_pNavigator = NULL;
@@ -12008,8 +12038,18 @@ bool CAI_BaseNPC::FindSpotForNPCInRadius( Vector *pResult, const Vector &vStartP
 
 		vecTest = vStartPos + vecDir * radius;
 
-		if ( bOutOfPlayerViewcone && pPlayer && !pPlayer->FInViewCone( vecTest ) )
-			continue;
+		if ( bOutOfPlayerViewcone )
+		{
+			if ( AI_IsSinglePlayer() )
+			{
+				if ( pPlayer && !pPlayer->FInViewCone( vecTest ) )
+					continue;
+			}
+			else if ( !UTIL_IsInAnyPlayerViewcone( vecTest ) )
+			{
+				continue;
+			}
+		}
 
 		trace_t tr;
 

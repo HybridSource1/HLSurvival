@@ -62,7 +62,10 @@
 #include "weapon_physcannon.h"
 #include "weapon_striderbuster.h"
 #include "monstermaker.h"
+#ifndef HLSURVIVAL
+// HL2MP has its own CMissile without the custom detonator API (shared/hl2mp/weapon_rpg.h)
 #include "weapon_rpg.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -812,7 +815,7 @@ void CHunterFlechette::SeekThink()
 //-----------------------------------------------------------------------------
 void CHunterFlechette::DopplerThink()
 {
-	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	CBasePlayer *pPlayer = AI_GetNearestPlayer( GetAbsOrigin() );
 	if ( !pPlayer )
 		return;
 
@@ -1986,7 +1989,9 @@ void CNPC_Hunter::Activate()
 		GlobalEntity_SetCounter( s_iszHuntersToRunOver, 0 );
 	}
 
+#ifndef HLSURVIVAL
 	CMissile::AddCustomDetonator( this, ( GetHullMaxs().AsVector2D() - GetHullMins().AsVector2D() ).Length() * 0.5, GetHullHeight() );
+#endif
 
 	SetupGlobalModelData();
 	
@@ -2017,7 +2022,9 @@ void CNPC_Hunter::Activate()
 //-----------------------------------------------------------------------------
 void CNPC_Hunter::UpdateOnRemove()
 {
+#ifndef HLSURVIVAL
 	CMissile::RemoveCustomDetonator( this );
+#endif
 	BaseClass::UpdateOnRemove();
 }
 
@@ -2198,7 +2205,7 @@ void CNPC_Hunter::PrescheduleThink()
 	{
 		if ( m_flPupilDilateTime < gpGlobals->curtime )
 		{
- 			CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+ 			CBasePlayer *pPlayer = AI_GetNearestPlayer( GetAbsOrigin() );
  			if ( ( pPlayer && !pPlayer->IsIlluminatedByFlashlight( this, NULL ) ) || !PlayerFlashlightOnMyEyes( pPlayer ) )
 			{
 				//Msg( "NOT SHINING FLASHLIGHT ON ME\n" );
@@ -2302,8 +2309,8 @@ void CNPC_Hunter::GatherConditions()
 						if ( timeDrawnArrow != gpGlobals->curtime )
 						{
 							timeDrawnArrow = gpGlobals->curtime;
-							Vector vEndpoint( vecFuturePos.x, vecFuturePos.y, UTIL_GetLocalPlayer()->WorldSpaceCenter().z - 24 );
-							NDebugOverlay::HorzArrow( UTIL_GetLocalPlayer()->WorldSpaceCenter() - Vector(0, 0, 24), vEndpoint, hunter_dodge_warning_width.GetFloat(), 255, 0, 0, 64, true, .1 );
+							Vector vEndpoint( vecFuturePos.x, vecFuturePos.y, AI_GetNearestPlayer( GetAbsOrigin() )->WorldSpaceCenter().z - 24 );
+							NDebugOverlay::HorzArrow( AI_GetNearestPlayer( GetAbsOrigin() )->WorldSpaceCenter() - Vector(0, 0, 24), vEndpoint, hunter_dodge_warning_width.GetFloat(), 255, 0, 0, 64, true, .1 );
 						}
 					}
 				}
@@ -2328,8 +2335,8 @@ void CNPC_Hunter::GatherConditions()
 				if ( timeDrawnArrow != gpGlobals->curtime )
 				{
 					timeDrawnArrow = gpGlobals->curtime;
-					Vector vEndpoint( vecFuturePos.x, vecFuturePos.y, UTIL_GetLocalPlayer()->WorldSpaceCenter().z - 24 );
-					NDebugOverlay::HorzArrow( UTIL_GetLocalPlayer()->WorldSpaceCenter() - Vector(0, 0, 24), vEndpoint, hunter_dodge_warning_width.GetFloat(), 127, 127, 127, 64, true, .1 );
+					Vector vEndpoint( vecFuturePos.x, vecFuturePos.y, AI_GetNearestPlayer( GetAbsOrigin() )->WorldSpaceCenter().z - 24 );
+					NDebugOverlay::HorzArrow( AI_GetNearestPlayer( GetAbsOrigin() )->WorldSpaceCenter() - Vector(0, 0, 24), vEndpoint, hunter_dodge_warning_width.GetFloat(), 127, 127, 127, 64, true, .1 );
 				}
 			}
 
@@ -2406,7 +2413,7 @@ void CNPC_Hunter::ManageSiegeTargets()
 	}
 
 	m_flTimeNextSiegeTargetAttack = gpGlobals->curtime + (hunter_siege_frequency.GetFloat() * RandomFloat( 0.8f, 1.2f) );
-	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	CBasePlayer *pPlayer = AI_GetNearestPlayer( GetAbsOrigin() );
 
 	// Start by assuming we are not going to create a siege target
 	bool bCreateSiegeTarget = false;
@@ -3031,7 +3038,7 @@ int CNPC_Hunter::SelectSchedule()
 				}
 				else
 				{
-					SetTarget( UTIL_GetLocalPlayer() );
+					SetTarget( AI_GetNearestPlayer( GetAbsOrigin() ) );
 					return SCHED_TARGET_FACE;
 				}
 			}
@@ -3063,7 +3070,7 @@ int CNPC_Hunter::SelectSchedule()
 		}
 		else
 		{
-			SetTarget( UTIL_GetLocalPlayer() );
+			SetTarget( AI_GetNearestPlayer( GetAbsOrigin() ) );
 			return SCHED_TARGET_FACE;
 		}
 
@@ -5795,7 +5802,7 @@ void CNPC_Hunter::Event_Killed( const CTakeDamageInfo &info )
 			m_EscortBehavior.GetEscortTarget()->AlertSound();
 			if ( info.GetAttacker() && info.GetAttacker()->IsPlayer() )
 			{
-				m_EscortBehavior.GetEscortTarget()->UpdateEnemyMemory( UTIL_GetLocalPlayer(), UTIL_GetLocalPlayer()->GetAbsOrigin(), this );
+				m_EscortBehavior.GetEscortTarget()->UpdateEnemyMemory( info.GetAttacker(), info.GetAttacker()->GetAbsOrigin(), this );
 			}
 		}
 	}

@@ -8,6 +8,9 @@
 #include "in_buttons.h"
 #include "utlrbtree.h"
 #include "hl2_shareddefs.h"
+#ifdef HLSURVIVAL
+#include "survival_movement.h"
+#endif
 
 #ifdef HL2MP
 #ifdef CLIENT_DLL
@@ -531,6 +534,16 @@ void CHL2GameMovement::ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove )
 
 void CHL2GameMovement::CheckParameters( void )
 {
+#ifdef HLSURVIVAL
+	// Downed players crawl: forced crouch, no sprint or jump.
+	bool bDowned = Survival_IsPlayerDowned( player );
+	if ( bDowned )
+	{
+		mv->m_nButtons &= ~( IN_SPEED | IN_JUMP | IN_WALK );
+		mv->m_nButtons |= IN_DUCK;
+	}
+#endif
+
 #if defined( HL2_DLL ) || defined( HL2_CLIENT_DLL )
 	// Handle speed changes here so they are predicted correctly.
 #ifdef HL2MP
@@ -541,8 +554,89 @@ void CHL2GameMovement::CheckParameters( void )
 	pHL2Player->HandleSpeedChanges( mv );
 #endif
 
+#ifdef HLSURVIVAL
+	if ( bDowned )
+	{
+		// Downed players are always ducked, and ducking scales speed by
+		// 1/3 (CGameMovement::HandleDuckingSpeedCrop), so divide it back out to get the crawl speed.
+		mv->m_flClientMaxSpeed = MIN( mv->m_flClientMaxSpeed, sv_survival_downed_speed.GetFloat() / 0.33333333f );
+	}
+#endif
+
 	BaseClass::CheckParameters();
 }
+
+#ifdef HLSURVIVAL
+//-----------------------------------------------------------------------------
+// Ground acceleration with weight: slower to get going from a standstill and a
+// short slowdown when reversing direction. Top speed is unchanged.
+//-----------------------------------------------------------------------------
+void CHL2GameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
+{
+	if ( player->GetGroundEntity() != NULL && wishspeed > 1.0f && !player->pl.deadflag )
+	{
+		Vector vecVel2D( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0.0f );
+		float flSpeed = vecVel2D.Length();
+
+		// Ease in from a standstill.
+		float flFullAccelSpeed = MAX( 1.0f, wishspeed * sv_survival_move_start_speed.GetFloat() );
+		float flFrac = clamp( flSpeed / flFullAccelSpeed, 0.0f, 1.0f );
+		accel *= Lerp( flFrac, sv_survival_move_start_accel.GetFloat(), 1.0f );
+
+		// Bleed off speed while pushing against the current direction of travel.
+		float flTurnSlowdown = sv_survival_move_turn_slowdown.GetFloat();
+		if ( flSpeed > 1.0f && flTurnSlowdown > 0.0f )
+		{
+			vecVel2D /= flSpeed;
+			float flDot = DotProduct( vecVel2D, wishdir );
+			if ( flDot < 0.0f )
+			{
+				float flDrop = flSpeed * flTurnSlowdown * -flDot * gpGlobals->frametime;
+				float flNewSpeed = MAX( 0.0f, flSpeed - flDrop );
+				float flScale = flNewSpeed / flSpeed;
+				mv->m_vecVelocity.x *= flScale;
+				mv->m_vecVelocity.y *= flScale;
+			}
+		}
+	}
+
+	BaseClass::Accelerate( wishdir, wishspeed, accel );
+}
+
+//-----------------------------------------------------------------------------
+// Less steering in the air than HL2.
+//-----------------------------------------------------------------------------
+void CHL2GameMovement::AirAccelerate( Vector& wishdir, float wishspeed, float accel )
+{
+	BaseClass::AirAccelerate( wishdir, wishspeed, sv_survival_move_airaccelerate.GetFloat() );
+}
+
+//-----------------------------------------------------------------------------
+// No bunny hopping: HL2's jump adds forward speed; clamp horizontal speed on takeoff.
+//-----------------------------------------------------------------------------
+bool CHL2GameMovement::CheckJumpButton( void )
+{
+	if ( !BaseClass::CheckJumpButton() )
+		return false;
+
+	float flCap = sv_survival_move_jump_speedcap.GetFloat();
+	if ( flCap > 0.0f )
+	{
+		float flBase = ( mv->m_flClientMaxSpeed > 0.0f ) ? mv->m_flClientMaxSpeed : mv->m_flMaxSpeed;
+		float flMax = MAX( 1.0f, flBase ) * flCap;
+		Vector vecVel2D( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0.0f );
+		float flSpeed = vecVel2D.Length();
+		if ( flSpeed > flMax )
+		{
+			float flScale = flMax / flSpeed;
+			mv->m_vecVelocity.x *= flScale;
+			mv->m_vecVelocity.y *= flScale;
+		}
+	}
+
+	return true;
+}
+#endif // HLSURVIVAL
 
 void CHL2GameMovement::ReduceTimers( void )
 {

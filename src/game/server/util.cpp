@@ -614,6 +614,119 @@ CBasePlayer *UTIL_GetListenServerHost( void )
 }
 
 
+//-----------------------------------------------------------------------------
+// Multiplayer-safe player lookups. See util.h.
+//-----------------------------------------------------------------------------
+static bool UTIL_IsValidTargetPlayer( CBasePlayer *pPlayer, bool bAliveOnly )
+{
+	if ( !pPlayer || !pPlayer->IsConnected() )
+		return false;
+
+	if ( bAliveOnly && ( !pPlayer->IsAlive() || pPlayer->IsObserver() ) )
+		return false;
+
+	return true;
+}
+
+CBasePlayer *UTIL_GetNearestPlayer( const Vector &vecOrigin, bool bAliveOnly )
+{
+	if ( gpGlobals->maxClients == 1 )
+		return UTIL_PlayerByIndex( 1 );
+
+	CBasePlayer *pBest = NULL;
+	float flBestDistSqr = FLT_MAX;
+
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !UTIL_IsValidTargetPlayer( pPlayer, bAliveOnly ) )
+			continue;
+
+		float flDistSqr = ( pPlayer->GetAbsOrigin() - vecOrigin ).LengthSqr();
+		if ( flDistSqr < flBestDistSqr )
+		{
+			flBestDistSqr = flDistSqr;
+			pBest = pPlayer;
+		}
+	}
+
+	return pBest;
+}
+
+CBasePlayer *UTIL_GetNearestVisiblePlayer( CBaseEntity *pLooker, int traceMask )
+{
+	if ( !pLooker )
+		return NULL;
+
+	if ( gpGlobals->maxClients == 1 )
+		return UTIL_PlayerByIndex( 1 );
+
+	const Vector vecEye = pLooker->EyePosition();
+	CBasePlayer *pBest = NULL;
+	float flBestDistSqr = FLT_MAX;
+
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !UTIL_IsValidTargetPlayer( pPlayer, true ) )
+			continue;
+
+		float flDistSqr = ( pPlayer->GetAbsOrigin() - vecEye ).LengthSqr();
+		if ( flDistSqr >= flBestDistSqr )
+			continue;
+
+		trace_t tr;
+		UTIL_TraceLine( vecEye, pPlayer->EyePosition(), traceMask, pLooker, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction < 1.0f && tr.m_pEnt != pPlayer )
+			continue;
+
+		flBestDistSqr = flDistSqr;
+		pBest = pPlayer;
+	}
+
+	return pBest;
+}
+
+bool UTIL_IsInAnyPlayerViewcone( const Vector &vecPos )
+{
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !UTIL_IsValidTargetPlayer( pPlayer, true ) )
+			continue;
+
+		if ( pPlayer->FInViewCone( vecPos ) )
+			return true;
+	}
+
+	return false;
+}
+
+bool UTIL_IsPositionVisibleToAnyPlayer( const Vector &vecPos, bool bCheckViewcone, float flMaxDist )
+{
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !UTIL_IsValidTargetPlayer( pPlayer, true ) )
+			continue;
+
+		Vector vecEye = pPlayer->EyePosition();
+		if ( flMaxDist > 0.0f && ( vecPos - vecEye ).LengthSqr() > flMaxDist * flMaxDist )
+			continue;
+
+		if ( bCheckViewcone && !pPlayer->FInViewCone( vecPos ) )
+			continue;
+
+		trace_t tr;
+		UTIL_TraceLine( vecEye, vecPos, MASK_BLOCKLOS, pPlayer, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction >= 1.0f )
+			return true;
+	}
+
+	return false;
+}
+
+
 //--------------------------------------------------------------------------------------------------------------
 /**
  * Returns true if the command was issued by the listenserver host, or by the dedicated server, via rcon or the server console.

@@ -500,6 +500,11 @@ public:
 	DECLARE_DATADESC();
 	DECLARE_SERVERCLASS();
 
+#ifdef HLSURVIVAL
+	// Bitmask of player entindexes that damaged this NPC (survival assist rewards).
+	unsigned int		m_nSurvivalDamagerMask;
+#endif
+
 	virtual int			Save( ISave &save ); 
 	virtual int			Restore( IRestore &restore );
 	virtual void		OnRestore();

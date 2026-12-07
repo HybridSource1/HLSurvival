@@ -411,7 +411,7 @@ void CNPC_Zombine::GatherGrenadeConditions( void )
 	if ( m_ActBusyBehavior.IsActive() )
 		return;
 
-	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	CBasePlayer *pPlayer = AI_GetNearestVisiblePlayer( this );
 
 	if ( pPlayer && pPlayer->FVisible( this ) )
 	{
@@ -610,7 +610,7 @@ bool CNPC_Zombine::AllowedToSprint( void )
 
 	int iChance = SPRINT_CHANCE_VALUE;
 
-	CHL2_Player *pPlayer = dynamic_cast <CHL2_Player*> ( AI_GetSinglePlayer() );
+	CHL2_Player *pPlayer = dynamic_cast <CHL2_Player*> ( AI_GetNearestPlayer( GetAbsOrigin() ) );
 
 	if ( pPlayer )
 	{

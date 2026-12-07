@@ -75,6 +75,21 @@ public:
 
 	#endif
 
+#if defined( HLSURVIVAL ) && !defined( CLIENT_DLL )
+	// NPC use. HL2MP's weapons were player-only; HL Survival's Combine, Metrocops
+	// and bought rebels carry them, so they need HL2's NPC fire code.
+	virtual int		CapabilitiesGet( void );
+	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator );
+	virtual void	Operator_ForceNPCFire( CBaseCombatCharacter *pOperator, bool bSecondary );
+	virtual void	FireNPCPrimaryAttack( CBaseCombatCharacter *pOperator, bool bUseWeaponAngles, const char *pszAttachment = NULL );
+	virtual void	FireNPCSecondaryAttack( CBaseCombatCharacter *pOperator, bool bUseWeaponAngles ) {}
+
+	// Overridden by guns NPCs can use.
+	virtual bool	IsNPCRangedWeapon( void ) const { return false; }
+	virtual int		GetNPCBulletsPerShot( void ) { return 1; }
+	virtual Vector	GetNPCBulletSpread( void ) { return VECTOR_CONE_PRECALCULATED; }
+#endif
+
 	float		m_flPrevAnimTime;
 	float  m_flNextResetCheckTime;
 

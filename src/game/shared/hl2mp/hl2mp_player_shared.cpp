@@ -18,6 +18,10 @@
 #include "engine/IEngineSound.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 
+#if defined( CLIENT_DLL ) && defined( HLSURVIVAL )
+#include "survival_viewbob.h"
+#endif
+
 extern ConVar sv_footsteps;
 
 const char *g_ppszPlayerSoundPrefixNames[PLAYER_SOUNDS_MAX] =
@@ -83,6 +87,11 @@ void CHL2MP_Player::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, f
 		return;
 
 	m_Local.m_nStepside = !m_Local.m_nStepside;
+
+#if defined( CLIENT_DLL ) && defined( HLSURVIVAL )
+	// Keep the view bob locked to the footstep rhythm.
+	SurvivalViewBob_OnFootstep( this );
+#endif
 
 	char szStepSound[128];
 

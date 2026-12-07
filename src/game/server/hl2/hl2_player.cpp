@@ -55,6 +55,10 @@
 #include "portal_player.h"
 #endif // PORTAL
 
+#ifdef HLSURVIVAL
+#include "survival_movement.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1793,7 +1797,12 @@ void CHL2_Player::SuitPower_Update( void )
 {
 	if( SuitPower_ShouldRecharge() )
 	{
+#ifdef HLSURVIVAL
+		// Winded players recover slowly at first (a short recovery delay); Marathon recovers faster.
+		SuitPower_Charge( SUITPOWER_CHARGE_RATE * Survival_GetStaminaRechargeScale( this, m_HL2Local.m_flSuitPower ) * gpGlobals->frametime );
+#else
 		SuitPower_Charge( SUITPOWER_CHARGE_RATE * gpGlobals->frametime );
+#endif
 	}
 	else if( m_HL2Local.m_bitsActiveDevices )
 	{
@@ -1818,6 +1827,14 @@ void CHL2_Player::SuitPower_Update( void )
 				}
 			}
 		}
+
+#ifdef HLSURVIVAL
+		// Sprint drain scale (cvar, Marathon perk). Only while the sprint load is actually being paid.
+		if ( SuitPower_IsDeviceActive( SuitDeviceSprint ) && !( CloseEnough( fabs( GetAbsVelocity().x ), 0.0f ) && CloseEnough( fabs( GetAbsVelocity().y ), 0.0f ) ) )
+		{
+			flPowerLoad -= SuitDeviceSprint.GetDeviceDrainRate() * ( 1.0f - Survival_GetSprintDrainScale( this ) );
+		}
+#endif
 
 		if( SuitPower_IsDeviceActive(SuitDeviceFlashlight) )
 		{

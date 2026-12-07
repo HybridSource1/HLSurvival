@@ -231,6 +231,21 @@ CBasePlayer* UTIL_GetLocalPlayer( void );
 CBasePlayer *UTIL_GetListenServerHost( void );
 
 // Convenience function so we don't have to make this check all over
+//-----------------------------------------------------------------------------
+// Multiplayer-safe player lookups for code (mostly AI) that was written around
+// "the" player. In singleplayer these return the local player, so behavior
+// there is unchanged.
+//-----------------------------------------------------------------------------
+// Nearest connected player to a point. bAliveOnly skips dead players and observers.
+CBasePlayer *UTIL_GetNearestPlayer( const Vector &vecOrigin, bool bAliveOnly = true );
+// Nearest player that pLooker has a clear line of sight to (eye to eye).
+CBasePlayer *UTIL_GetNearestVisiblePlayer( CBaseEntity *pLooker, int traceMask = MASK_BLOCKLOS );
+// True if any living player could see vecPos: inside their view cone (if bCheckViewcone)
+// and with nothing blocking the line of sight.
+bool UTIL_IsPositionVisibleToAnyPlayer( const Vector &vecPos, bool bCheckViewcone = true, float flMaxDist = 0.0f );
+// True if vecPos is inside any living player's view cone (no line-of-sight test).
+bool UTIL_IsInAnyPlayerViewcone( const Vector &vecPos );
+
 inline CBasePlayer *UTIL_GetLocalPlayerOrListenServerHost( void )
 {
 	if ( gpGlobals->maxClients > 1 )

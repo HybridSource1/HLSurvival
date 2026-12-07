@@ -190,7 +190,12 @@ void GameStartFrame( void )
 //=========================================================
 void InstallGameRules()
 {
+#ifdef HLSURVIVAL
+	// Co-op wave survival
+	CreateGameRulesObject( "CHLSurvivalRules" );
+#else
 	// vanilla deathmatch
 	CreateGameRulesObject( "CHL2MPRules" );
+#endif
 }
 

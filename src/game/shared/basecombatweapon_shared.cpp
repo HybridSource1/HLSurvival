@@ -39,6 +39,9 @@
 #endif
 
 #include "vprof.h"
+#ifdef HLSURVIVAL
+#include "survival_movement.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -2053,7 +2056,21 @@ bool CBaseCombatWeapon::DefaultReload( int iClipSize1, int iClipSize2, int iActi
 	}
 
 	MDLCACHE_CRITICAL_SECTION();
+#ifdef HLSURVIVAL
+	// Sleight of Hand perk: shorter reload, viewmodel animation sped up to match.
+	float flReloadScale = Survival_GetReloadTimeScale( pOwner );
+	if ( flReloadScale != 1.0f && pOwner->IsPlayer() )
+	{
+		CBaseViewModel *pViewModel = ( ( CBasePlayer * )pOwner )->GetViewModel( m_nViewModelIndex );
+		if ( pViewModel )
+		{
+			pViewModel->SetPlaybackRate( 1.0f / flReloadScale );
+		}
+	}
+	float flSequenceEndTime = gpGlobals->curtime + SequenceDuration() * flReloadScale;
+#else
 	float flSequenceEndTime = gpGlobals->curtime + SequenceDuration();
+#endif
 	pOwner->SetNextAttack( flSequenceEndTime );
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = flSequenceEndTime;
 

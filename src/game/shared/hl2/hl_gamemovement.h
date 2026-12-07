@@ -49,6 +49,14 @@ public:
 
 	virtual float MaxSpeed();
 
+#ifdef HLSURVIVAL
+	// Player controller revamp: heavier starts and turns, less air control,
+	// no bunny hopping, crawling while downed. All shared, so it predicts.
+	virtual void	Accelerate( Vector& wishdir, float wishspeed, float accel ) OVERRIDE;
+	virtual void	AirAccelerate( Vector& wishdir, float wishspeed, float accel ) OVERRIDE;
+	virtual bool	CheckJumpButton( void ) OVERRIDE;
+#endif
+
 private:
 
 	// See if we are pressing use near a ladder "mount" point and if so, latch us onto the ladder

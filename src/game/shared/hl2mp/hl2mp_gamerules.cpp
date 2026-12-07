@@ -92,6 +92,9 @@ static const char *s_PreserveEnts[] =
 	"ai_network",
 	"ai_hint",
 	"hl2mp_gamerules",
+#ifdef HLSURVIVAL
+	"survival_gamestate",	// match state must survive a restart's map cleanup
+#endif
 	"team_manager",
 	"player_manager",
 	"env_soundscape",
@@ -963,6 +966,17 @@ CAmmoDef *GetAmmoDef()
 		def.AddAmmoType("SMG1_Grenade",		DMG_BURN,					TRACER_NONE,			0,			0,			3,			0,							0 );
 		def.AddAmmoType("Grenade",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		def.AddAmmoType("slam",				DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
+
+#ifdef HLSURVIVAL
+		// NPC-only ammo that HL2's enemies fire (gunship cannon, strider minigun, helicopter).
+		// Values match HL2. Appended so HL2MP's ammo indices don't change.
+		def.AddAmmoType("CombineCannon",		DMG_BULLET,				TRACER_LINE,			3,			40,			0,			1.5 * 750 * 12,				0 );
+		def.AddAmmoType("StriderMinigun",		DMG_BULLET,				TRACER_LINE,			5,			15,			15,			1.0 * 750 * 12,				AMMO_FORCE_DROP_IF_CARRIED );
+		def.AddAmmoType("StriderMinigunDirect",	DMG_BULLET,				TRACER_LINE,			2,			2,			15,			1.0 * 750 * 12,				AMMO_FORCE_DROP_IF_CARRIED );
+		def.AddAmmoType("HelicopterGun",		DMG_BULLET,				TRACER_LINE_AND_WHIZ,	3,			6,			225,		BULLET_IMPULSE(400, 1225),	AMMO_FORCE_DROP_IF_CARRIED | AMMO_INTERPRET_PLRDAMAGE_AS_DAMAGE_TO_PLAYER );
+		def.AddAmmoType("CombineHeavyCannon",	DMG_BULLET,				TRACER_LINE,			40,			40,			0,			10 * 750 * 12,				AMMO_FORCE_DROP_IF_CARRIED );
+		def.AddAmmoType("SniperRound",			DMG_BULLET,				TRACER_NONE,		20,			100,		0,			BULLET_IMPULSE(650, 6000),	0 );
+#endif
 	}
 
 	return &def;

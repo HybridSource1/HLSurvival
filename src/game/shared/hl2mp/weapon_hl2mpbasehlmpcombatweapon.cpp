@@ -9,6 +9,10 @@
 
 #include "hl2mp_player_shared.h"
 
+#if defined( CLIENT_DLL ) && defined( HLSURVIVAL )
+#include "survival_viewbob.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -321,6 +325,12 @@ float CBaseHL2MPCombatWeapon::CalcViewmodelBob( void )
 //-----------------------------------------------------------------------------
 void CBaseHL2MPCombatWeapon::AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles )
 {
+#ifdef HLSURVIVAL
+	// Weapon bob, sway and inertia follow the same footstep rhythm as the camera.
+	SurvivalViewBob_ApplyViewModel( ToBasePlayer( GetOwner() ), origin, angles );
+	return;
+#endif
+
 	Vector	forward, right;
 	AngleVectors( angles, &forward, &right, NULL );
 

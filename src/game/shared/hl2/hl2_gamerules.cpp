@@ -354,7 +354,11 @@ ConVar  alyx_darkness_force( "alyx_darkness_force", "0", FCVAR_CHEAT | FCVAR_REP
 	// Input   :
 	// Output  :
 	//------------------------------------------------------------------------------
-	void CHalfLife2::InitDefaultAIRelationships( void )
+	//------------------------------------------------------------------------------
+	// HL2's class relationship table as a free function so other game rules
+	// (e.g. HL Survival on HL2MP) can reuse it.
+	//------------------------------------------------------------------------------
+	void HL2_InitDefaultAIRelationships( void )
 	{
 		int i, j;
 
@@ -1277,6 +1281,11 @@ ConVar  alyx_darkness_force( "alyx_darkness_force", "0", FCVAR_CHEAT | FCVAR_REP
 		CBaseCombatCharacter::SetDefaultRelationship(CLASS_HACKED_ROLLERMINE,			CLASS_PLAYER_ALLY,		D_LI, 0);
 		CBaseCombatCharacter::SetDefaultRelationship(CLASS_HACKED_ROLLERMINE,			CLASS_PLAYER_ALLY_VITAL,D_LI, 0);
 		CBaseCombatCharacter::SetDefaultRelationship(CLASS_HACKED_ROLLERMINE,			CLASS_HACKED_ROLLERMINE,D_LI, 0);
+	}
+
+	void CHalfLife2::InitDefaultAIRelationships( void )
+	{
+		HL2_InitDefaultAIRelationships();
 	}
 
 

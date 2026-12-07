@@ -14,6 +14,10 @@
 #include "iviewrender_beams.h"			// flashlight beam
 #include "r_efx.h"
 #include "dlight.h"
+#ifdef HLSURVIVAL
+#include "survival_movement.h"
+#include "survival_viewbob.h"
+#endif
 
 // Don't alias here
 #if defined( CHL2MP_Player )
@@ -526,7 +530,12 @@ void C_HL2MP_Player::SuitPower_Update( void )
 {
 	if( SuitPower_ShouldRecharge() )
 	{
+#ifdef HLSURVIVAL
+		// Winded players recover slowly at first (a short recovery delay); Marathon recovers faster.
+		SuitPower_Charge( SUITPOWER_CHARGE_RATE * Survival_GetStaminaRechargeScale( this, m_HL2Local.m_flSuitPower ) * gpGlobals->frametime );
+#else
 		SuitPower_Charge( SUITPOWER_CHARGE_RATE * gpGlobals->frametime );
+#endif
 	}
 	else if( m_HL2Local.m_bitsActiveDevices )
 	{
@@ -552,6 +561,14 @@ void C_HL2MP_Player::SuitPower_Update( void )
 				}
 			}
 		}
+
+#ifdef HLSURVIVAL
+		// Sprint drain scale (cvar, Marathon perk). Only while the sprint load is actually being paid.
+		if ( SuitPower_IsDeviceActive( SuitDeviceSprint ) && !( CloseEnough( fabs( GetAbsVelocity().x ), 0.0f ) && CloseEnough( fabs( GetAbsVelocity().y ), 0.0f ) ) )
+		{
+			flPowerLoad -= SuitDeviceSprint.GetDeviceDrainRate() * ( 1.0f - Survival_GetSprintDrainScale( this ) );
+		}
+#endif
 
 		if( SuitPower_IsDeviceActive(SuitDeviceFlashlight) )
 		{
@@ -968,6 +985,14 @@ void C_HL2MP_Player::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNea
 	}
 
 	BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
+
+#ifdef HLSURVIVAL
+	// Footstep-synced bob, landing dip, strafe roll, stair smoothing (visual only).
+	if ( IsLocalPlayer() && !IsObserver() )
+	{
+		SurvivalViewBob_ApplyCamera( this, eyeOrigin, eyeAngles );
+	}
+#endif
 }
 
 IRagdoll* C_HL2MP_Player::GetRepresentativeRagdoll() const

@@ -1,0 +1,76 @@
+"GameInfo"
+{
+	game	"HL Survival"
+	title	"HALF-LIFE"
+	title2	"survival"
+	type multiplayer_only
+	nomodels 0
+	nohimodel 1
+	nocrosshair 1
+	supportsvr	0
+	hidden_maps
+	{
+		"test_speakers"		1
+		"test_hardware"		1
+	}
+
+	FileSystem
+	{
+		SteamAppId				243750
+
+		//
+		// Search paths for HL Survival.
+		//
+		// Content order, highest priority first:
+		//   1. this mod (custom VPKs, then loose files)
+		//   2. HL2MP (player models, MP weapons)
+		//   3. hl2_complete (HL2 + Episode One + Episode Two shared content shipped with SDK Base 2013 MP)
+		//   4. Episode One / Episode Two / HL2 from the user's own Half-Life 2 install (app 220), as a fallback
+		//   5. Counter-Strike: Source (app 240) for the CS:S weapon models and sounds
+		//
+		// Paths that don't exist on a user's machine are skipped, so the app 220 / 240 lines are safe
+		// to leave in even when those games aren't installed. Type "path" in the console to debug.
+		//
+		SearchPaths
+		{
+			game+mod			mod_hlsurvival/custom/*
+
+			mod+mod_write		|gameinfo_path|.
+			game+game_write		|gameinfo_path|.
+			default_write_path	|gameinfo_path|.
+			gamebin				|gameinfo_path|bin
+
+			// HL2MP
+			game+mod			|appid_243750|hl2mp/hl2mp_english.vpk
+			game+mod			|appid_243750|hl2mp/hl2mp_pak.vpk
+
+			// HL2 + episodes, as shipped with Source SDK Base 2013 Multiplayer
+			game				|appid_243750|hl2_complete/hl2_complete_textures.vpk
+			game				|appid_243750|hl2_complete/hl2_complete_sound_vo_english.vpk
+			game				|appid_243750|hl2_complete/hl2_complete_sound_misc.vpk
+			game				|appid_243750|hl2_complete/hl2_complete_misc.vpk
+
+			game				|appid_243750|hl2/hl2_textures.vpk
+			game				|appid_243750|hl2/hl2_sound_vo_english.vpk
+			game				|appid_243750|hl2/hl2_sound_misc.vpk
+			game				|appid_243750|hl2/hl2_misc.vpk
+
+			// Episode Two / Episode One fallback (Hunter, Zombine, poison headcrab canisters...)
+			game				|appid_220|ep2/ep2_pak.vpk
+			game				|appid_220|episodic/ep1_pak.vpk
+
+			// Counter-Strike: Source weapons (models, sounds, materials)
+			game				|appid_240|cstrike/cstrike_pak.vpk
+
+			platform			|appid_243750|platform/platform_misc.vpk
+
+			game				|appid_243750|hl2mp
+
+			game				|appid_243750|hl2_complete
+			game				|appid_243750|hl2
+			platform			|appid_243750|platform
+
+			game+download	mod_hlsurvival/download
+		}
+	}
+}

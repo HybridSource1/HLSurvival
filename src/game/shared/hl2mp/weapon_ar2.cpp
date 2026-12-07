@@ -70,6 +70,45 @@ acttable_t	CWeaponAR2::m_acttable[] =
 	{ ACT_HL2MP_GESTURE_RELOAD,			ACT_HL2MP_GESTURE_RELOAD_AR2,		false },
 	{ ACT_HL2MP_JUMP,					ACT_HL2MP_JUMP_AR2,					false },
 	{ ACT_RANGE_ATTACK1,				ACT_RANGE_ATTACK_AR2,				false },
+#ifdef HLSURVIVAL
+	// HL2 NPC activities, so NPCs holding this weapon animate and fire properly.
+	{ ACT_RELOAD,                      ACT_RELOAD_SMG1,                         true },
+	{ ACT_IDLE,                        ACT_IDLE_SMG1,                           true },
+	{ ACT_IDLE_ANGRY,                  ACT_IDLE_ANGRY_SMG1,                     true },
+	{ ACT_WALK,                        ACT_WALK_RIFLE,                          true },
+	{ ACT_IDLE_RELAXED,                ACT_IDLE_SMG1_RELAXED,                   false },
+	{ ACT_IDLE_STIMULATED,             ACT_IDLE_SMG1_STIMULATED,                false },
+	{ ACT_IDLE_AGITATED,               ACT_IDLE_ANGRY_SMG1,                     false },
+	{ ACT_WALK_RELAXED,                ACT_WALK_RIFLE_RELAXED,                  false },
+	{ ACT_WALK_STIMULATED,             ACT_WALK_RIFLE_STIMULATED,               false },
+	{ ACT_WALK_AGITATED,               ACT_WALK_AIM_RIFLE,                      false },
+	{ ACT_RUN_RELAXED,                 ACT_RUN_RIFLE_RELAXED,                   false },
+	{ ACT_RUN_STIMULATED,              ACT_RUN_RIFLE_STIMULATED,                false },
+	{ ACT_RUN_AGITATED,                ACT_RUN_AIM_RIFLE,                       false },
+	{ ACT_IDLE_AIM_RELAXED,            ACT_IDLE_SMG1_RELAXED,                   false },
+	{ ACT_IDLE_AIM_STIMULATED,         ACT_IDLE_AIM_RIFLE_STIMULATED,           false },
+	{ ACT_IDLE_AIM_AGITATED,           ACT_IDLE_ANGRY_SMG1,                     false },
+	{ ACT_WALK_AIM_RELAXED,            ACT_WALK_RIFLE_RELAXED,                  false },
+	{ ACT_WALK_AIM_STIMULATED,         ACT_WALK_AIM_RIFLE_STIMULATED,           false },
+	{ ACT_WALK_AIM_AGITATED,           ACT_WALK_AIM_RIFLE,                      false },
+	{ ACT_RUN_AIM_RELAXED,             ACT_RUN_RIFLE_RELAXED,                   false },
+	{ ACT_RUN_AIM_STIMULATED,          ACT_RUN_AIM_RIFLE_STIMULATED,            false },
+	{ ACT_RUN_AIM_AGITATED,            ACT_RUN_AIM_RIFLE,                       false },
+	{ ACT_WALK_AIM,                    ACT_WALK_AIM_RIFLE,                      true },
+	{ ACT_WALK_CROUCH,                 ACT_WALK_CROUCH_RIFLE,                   true },
+	{ ACT_WALK_CROUCH_AIM,             ACT_WALK_CROUCH_AIM_RIFLE,               true },
+	{ ACT_RUN,                         ACT_RUN_RIFLE,                           true },
+	{ ACT_RUN_AIM,                     ACT_RUN_AIM_RIFLE,                       true },
+	{ ACT_RUN_CROUCH,                  ACT_RUN_CROUCH_RIFLE,                    true },
+	{ ACT_RUN_CROUCH_AIM,              ACT_RUN_CROUCH_AIM_RIFLE,                true },
+	{ ACT_GESTURE_RANGE_ATTACK1,       ACT_GESTURE_RANGE_ATTACK_AR2,            false },
+	{ ACT_COVER_LOW,                   ACT_COVER_SMG1_LOW,                      false },
+	{ ACT_RANGE_AIM_LOW,               ACT_RANGE_AIM_AR2_LOW,                   false },
+	{ ACT_RANGE_ATTACK1_LOW,           ACT_RANGE_ATTACK_SMG1_LOW,               true },
+	{ ACT_RELOAD_LOW,                  ACT_RELOAD_SMG1_LOW,                     false },
+	{ ACT_GESTURE_RELOAD,              ACT_GESTURE_RELOAD_SMG1,                 true },
+	{ ACT_RANGE_ATTACK2,               ACT_RANGE_ATTACK_AR2_GRENADE,            true },
+#endif
 };
 
 IMPLEMENT_ACTTABLE(CWeaponAR2);
@@ -330,3 +369,58 @@ const WeaponProficiencyInfo_t *CWeaponAR2::GetProficiencyValues()
 
 	return proficiencyTable;
 }
+
+#if defined( HLSURVIVAL ) && !defined( CLIENT_DLL )
+#include "ai_basenpc.h"
+#include "npc_combine.h"
+
+//-----------------------------------------------------------------------------
+// Combine elites' energy ball (ported from HL2's weapon_ar2).
+//-----------------------------------------------------------------------------
+void CWeaponAR2::FireNPCSecondaryAttack( CBaseCombatCharacter *pOperator, bool bUseWeaponAngles )
+{
+	WeaponSound( WPN_DOUBLE );
+
+	CAI_BaseNPC *pNPC = pOperator ? pOperator->MyNPCPointer() : NULL;
+	if ( !pNPC )
+		return;
+
+	Vector vecSrc;
+	Vector vecAiming;
+
+	if ( bUseWeaponAngles )
+	{
+		QAngle angShootDir;
+		GetAttachment( LookupAttachment( "muzzle" ), vecSrc, angShootDir );
+		AngleVectors( angShootDir, &vecAiming );
+	}
+	else
+	{
+		vecSrc = pNPC->Weapon_ShootPosition();
+
+		Vector vecTarget;
+		CNPC_Combine *pSoldier = dynamic_cast<CNPC_Combine *>( pNPC );
+		if ( pSoldier )
+		{
+			vecTarget = pSoldier->GetAltFireTarget();
+		}
+		else
+		{
+			if ( !pNPC->GetEnemy() )
+				return;
+
+			vecTarget = pNPC->GetEnemy()->BodyTarget( vecSrc );
+		}
+
+		vecAiming = vecTarget - vecSrc;
+		VectorNormalize( vecAiming );
+	}
+
+	CreateCombineBall( vecSrc,
+		vecAiming * 1000.0f,
+		sk_weapon_ar2_alt_fire_radius.GetFloat(),
+		sk_weapon_ar2_alt_fire_mass.GetFloat(),
+		sk_weapon_ar2_alt_fire_duration.GetFloat(),
+		pNPC );
+}
+#endif // HLSURVIVAL && !CLIENT_DLL

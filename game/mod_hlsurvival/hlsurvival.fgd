@@ -1,0 +1,66 @@
+//=============================================================================
+//
+// HL Survival entities. Load this FGD in Hammer (it includes HL2MP's).
+//
+//=============================================================================
+
+@include "hl2mp.fgd"
+
+@PointClass base(Targetname, Angles) studio("models/editor/playerstart.mdl") color(255 64 64) = info_survival_spawn :
+	"Enemy spawn zone for the survival wave director. Enemies only spawn here when no player can see it. " +
+	"Place several around each arena, on the node graph, out of sight of player routes."
+[
+	spawntypes(integer) : "Spawn types" : 1 : "What can spawn here (add the numbers): 1 = ground (zombies, infantry, antlions), " +
+		"2 = air (manhacks, gunships; place near air nodes), 4 = large (hunters, striders; needs room and large-hull nodes), " +
+		"8 = headcrab canister landing zone (needs open sky above)."
+	minwave(integer) : "First wave" : 0 : "This point is only used from this wave on (0 = always)."
+	radius(float) : "Spread radius" : 64 : "Enemies spawn at random spots within this radius."
+	track(target_destination) : "Gunship track" : "" : "Optional path_track for gunships spawned here to follow."
+	StartDisabled(choices) : "Start Disabled" : 0 =
+	[
+		0 : "No"
+		1 : "Yes"
+	]
+
+	input Enable(void) : "Allow spawning here."
+	input Disable(void) : "Stop spawning here."
+	output OnSpawnNPC(void) : "Fired when the director spawns enemies here."
+]
+
+@PointClass base(Targetname, Angles) studioprop() = survival_armory :
+	"Armory buy station. Players press USE on it to open the buy menu. Open during the buy phase, or during waves at a markup."
+[
+	model(studio) : "World model" : "models/items/ammocrate_smg1.mdl"
+	armorytype(choices) : "Sells" : 7 =
+	[
+		1 : "Weapons"
+		2 : "Equipment and perks"
+		4 : "Air support"
+		3 : "Weapons + equipment"
+		7 : "Everything"
+	]
+	StartDisabled(choices) : "Start Disabled" : 0 =
+	[
+		0 : "No"
+		1 : "Yes"
+	]
+
+	input Enable(void) : "Open this armory."
+	input Disable(void) : "Close this armory."
+	output OnUsed(void) : "Fired when a player opens the buy menu here."
+]
+
+@PointClass base(Targetname) iconsprite("editor/logic_auto.vmt") = logic_survival :
+	"Hooks into the survival match so the map can script events (doors, lights, alarms) on waves."
+[
+	input StartMatch(void) : "Start wave 1 now instead of waiting for the countdown."
+	input SkipBuyPhase(void) : "End the current buy phase."
+	input AddMoneyAll(integer) : "Give every player this much money."
+
+	output OnMatchStart(void) : "The match started."
+	output OnWaveStart(integer) : "A wave started. Passes the wave number."
+	output OnSpecialWave(integer) : "A special (every 5th) wave started. Passes the wave number."
+	output OnWaveEnd(integer) : "A wave was survived. Passes the wave number."
+	output OnBuyPhaseStart(integer) : "Buy phase started. Passes the upcoming wave number."
+	output OnGameOver(integer) : "Everyone went down. Passes the wave reached."
+]

@@ -502,3 +502,11 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+# Local ninja build state and native-build static libs
+src/.ninja_deps
+src/.ninja_log
+src/compile_commands.json
+src/lib/public/linux64/mathlib.a
+src/lib/public/linux64/matsys_controls.a
+src/lib/public/linux64/tier1.a
+src/lib/public/linux64/vgui_controls.a

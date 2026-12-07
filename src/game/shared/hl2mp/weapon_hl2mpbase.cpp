@@ -35,6 +35,12 @@ extern IVModelInfo* modelinfo;
 
 #include "weapon_hl2mpbase.h"
 
+#if defined( HLSURVIVAL ) && !defined( CLIENT_DLL )
+#include "ai_basenpc.h"
+#include "soundent.h"
+#include "npcevent.h"
+#endif
+
 
 // ----------------------------------------------------------------------------- //
 // Global functions.
@@ -328,3 +334,91 @@ void UTIL_ClipPunchAngleOffset( QAngle &in, const QAngle &punch, const QAngle &c
 
 #endif
 
+#if defined( HLSURVIVAL ) && !defined( CLIENT_DLL )
+//=============================================================================
+// NPC use of HL2MP weapons (ported from HL2's server/hl2/weapon_*.cpp).
+//=============================================================================
+int CWeaponHL2MPBase::CapabilitiesGet( void )
+{
+	if ( IsNPCRangedWeapon() )
+		return bits_CAP_WEAPON_RANGE_ATTACK1;
+
+	return BaseClass::CapabilitiesGet();
+}
+
+void CWeaponHL2MPBase::FireNPCPrimaryAttack( CBaseCombatCharacter *pOperator, bool bUseWeaponAngles, const char *pszAttachment )
+{
+	CAI_BaseNPC *pNPC = pOperator ? pOperator->MyNPCPointer() : NULL;
+	if ( !pNPC )
+		return;
+
+	Vector vecShootOrigin, vecShootDir;
+	if ( bUseWeaponAngles )
+	{
+		QAngle angShootDir;
+		GetAttachment( LookupAttachment( "muzzle" ), vecShootOrigin, angShootDir );
+		AngleVectors( angShootDir, &vecShootDir );
+	}
+	else
+	{
+		// Support old-style attachment point firing from the animation event.
+		QAngle angDiscard;
+		if ( !pszAttachment || !pszAttachment[0] || !pOperator->GetAttachment( pszAttachment, vecShootOrigin, angDiscard ) )
+		{
+			vecShootOrigin = pOperator->Weapon_ShootPosition();
+		}
+		vecShootDir = pNPC->GetActualShootTrajectory( vecShootOrigin );
+	}
+
+	WeaponSound( SINGLE_NPC );
+	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pOperator->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2, pOperator, SOUNDENT_CHANNEL_WEAPON, pOperator->GetEnemy() );
+
+	pOperator->FireBullets( GetNPCBulletsPerShot(), vecShootOrigin, vecShootDir, GetNPCBulletSpread(), MAX_TRACE_LENGTH, m_iPrimaryAmmoType, 2, entindex(), 0 );
+	pOperator->DoMuzzleFlash();
+
+	m_iClip1 = MAX( 0, m_iClip1 - 1 );
+}
+
+void CWeaponHL2MPBase::Operator_ForceNPCFire( CBaseCombatCharacter *pOperator, bool bSecondary )
+{
+	if ( !IsNPCRangedWeapon() )
+	{
+		BaseClass::Operator_ForceNPCFire( pOperator, bSecondary );
+		return;
+	}
+
+	if ( bSecondary )
+	{
+		FireNPCSecondaryAttack( pOperator, true );
+		return;
+	}
+
+	// Ensure we have enough rounds in the clip
+	m_iClip1++;
+	FireNPCPrimaryAttack( pOperator, true );
+}
+
+void CWeaponHL2MPBase::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
+{
+	if ( IsNPCRangedWeapon() )
+	{
+		switch ( pEvent->event )
+		{
+		case EVENT_WEAPON_SMG1:
+		case EVENT_WEAPON_SMG2:
+		case EVENT_WEAPON_AR1:
+		case EVENT_WEAPON_AR2:
+		case EVENT_WEAPON_PISTOL_FIRE:
+		case EVENT_WEAPON_SHOTGUN_FIRE:
+			FireNPCPrimaryAttack( pOperator, false, pEvent->options );
+			return;
+
+		case EVENT_WEAPON_AR2_ALTFIRE:
+			FireNPCSecondaryAttack( pOperator, false );
+			return;
+		}
+	}
+
+	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+}
+#endif // HLSURVIVAL && !CLIENT_DLL

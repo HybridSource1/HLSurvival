@@ -36,6 +36,32 @@ inline bool AI_IsSinglePlayer()
 	return ( gpGlobals->maxClients == 1 );
 }
 
+//-----------------------------------------------------------------------------
+// Multiplayer-aware replacements for AI_GetSinglePlayer(). In singleplayer
+// these return exactly what AI_GetSinglePlayer() does; in multiplayer they pick
+// the most relevant living player instead of returning NULL.
+//-----------------------------------------------------------------------------
+inline CBasePlayer *AI_GetNearestPlayer( const Vector &vecOrigin )
+{
+	if ( AI_IsSinglePlayer() )
+		return AI_GetSinglePlayer();
+
+	return UTIL_GetNearestPlayer( vecOrigin );
+}
+
+inline CBasePlayer *AI_GetNearestPlayer( CBaseEntity *pEntity )
+{
+	return pEntity ? AI_GetNearestPlayer( pEntity->GetAbsOrigin() ) : AI_GetSinglePlayer();
+}
+
+inline CBasePlayer *AI_GetNearestVisiblePlayer( CBaseEntity *pLooker )
+{
+	if ( AI_IsSinglePlayer() )
+		return AI_GetSinglePlayer();
+
+	return UTIL_GetNearestVisiblePlayer( pLooker );
+}
+
 
 //-----------------------------------------------------------------------------
 //

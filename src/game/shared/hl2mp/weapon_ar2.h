@@ -77,6 +77,12 @@ protected:
 	
 #ifndef CLIENT_DLL
 	DECLARE_ACTTABLE();
+
+#if defined( HLSURVIVAL ) && !defined( CLIENT_DLL )
+	// NPCs (Combine, Metrocops, rebels) can use this weapon.
+	virtual bool	IsNPCRangedWeapon( void ) const { return true; }
+	virtual void	FireNPCSecondaryAttack( CBaseCombatCharacter *pOperator, bool bUseWeaponAngles );
+#endif
 #endif
 };
 

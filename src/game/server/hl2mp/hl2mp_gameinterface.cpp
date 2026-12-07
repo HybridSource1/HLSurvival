@@ -19,6 +19,16 @@
 
 void CServerGameClients::GetPlayerLimits( int& minplayers, int& maxplayers, int &defaultMaxPlayers ) const
 {
+#ifdef HLSURVIVAL
+	// Co-op survival is 1-4 players. Listen servers for drop-in co-op;
+	// dedicated servers work too. minplayers is 2 so "map" starts a
+	// multiplayer (listen) game that friends can join.
+	minplayers = 2;
+	maxplayers = 4;
+	defaultMaxPlayers = 4;
+	return;
+#endif
+
 	minplayers = 2;
 #ifdef PLATFORM_64BITS
 	maxplayers = MAX_PLAYERS;
