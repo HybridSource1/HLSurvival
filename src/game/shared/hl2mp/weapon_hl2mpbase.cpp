@@ -338,6 +338,8 @@ void UTIL_ClipPunchAngleOffset( QAngle &in, const QAngle &punch, const QAngle &c
 //=============================================================================
 // NPC use of HL2MP weapons (ported from HL2's server/hl2/weapon_*.cpp).
 //=============================================================================
+static ConVar sv_survival_debug_npcfire( "sv_survival_debug_npcfire", "0", 0, "Print NPC weapon anim events and shots (HL Survival debugging)." );
+
 int CWeaponHL2MPBase::CapabilitiesGet( void )
 {
 	if ( IsNPCRangedWeapon() )
@@ -370,6 +372,13 @@ void CWeaponHL2MPBase::FireNPCPrimaryAttack( CBaseCombatCharacter *pOperator, bo
 		vecShootDir = pNPC->GetActualShootTrajectory( vecShootOrigin );
 	}
 
+	if ( sv_survival_debug_npcfire.GetBool() )
+	{
+		Msg( "[NPCFire] %s fires %s: %d bullet(s), ammo type %d, damage vs player %.1f\n",
+			pOperator->GetClassname(), GetClassname(), GetNPCBulletsPerShot(), m_iPrimaryAmmoType,
+			g_pGameRules->GetAmmoDamage( pOperator, UTIL_GetNearestPlayer( pOperator->GetAbsOrigin() ), m_iPrimaryAmmoType ) );
+	}
+
 	WeaponSound( SINGLE_NPC );
 	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pOperator->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2, pOperator, SOUNDENT_CHANNEL_WEAPON, pOperator->GetEnemy() );
 
@@ -400,6 +409,13 @@ void CWeaponHL2MPBase::Operator_ForceNPCFire( CBaseCombatCharacter *pOperator, b
 
 void CWeaponHL2MPBase::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
+	if ( sv_survival_debug_npcfire.GetBool() )
+	{
+		Msg( "[NPCFire] %s event %d (type %d, options '%s') on %s, ranged %d\n",
+			pOperator ? pOperator->GetClassname() : "?", pEvent->event, pEvent->type,
+			pEvent->options ? pEvent->options : "", GetClassname(), IsNPCRangedWeapon() ? 1 : 0 );
+	}
+
 	if ( IsNPCRangedWeapon() )
 	{
 		switch ( pEvent->event )
