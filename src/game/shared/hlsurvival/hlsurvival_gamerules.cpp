@@ -19,6 +19,7 @@
 #include "survival_ai_util.h"
 #include "survival_shop.h"
 #include "ammodef.h"
+#include "precache_register.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -85,7 +86,27 @@ void CHLSurvivalRules::Precache( void )
 {
 	BaseClass::Precache();
 
-	// Things the director and shop create at runtime
+	// NOTE: NPCs are NOT precached here. Game rules precache runs before the
+	// world loads the AI schedule tables, and creating an NPC that early
+	// leaves its class with broken schedules for the whole map. See
+	// Survival_PrecacheNPCs below, which runs after the schedules are loaded.
+
+	CBaseEntity::PrecacheModel( "models/combine_super_soldier.mdl" );
+	CBaseEntity::PrecacheModel( "models/combine_soldier.mdl" );
+
+	CBaseEntity::PrecacheScriptSound( "HL2Player.Use" );
+	CBaseEntity::PrecacheScriptSound( "BaseExplosionEffect.Sound" );
+}
+
+//-----------------------------------------------------------------------------
+// Precache everything the director and shop create at runtime. Registered with
+// CPrecacheRegister, which CWorld::Precache runs after the AI schedules load.
+//-----------------------------------------------------------------------------
+static void Survival_PrecacheNPCs( void *pUser )
+{
+	if ( !HLSurvivalRules() )
+		return;
+
 	static const char *s_pszPrecache[] =
 	{
 		"npc_headcrab", "npc_headcrab_fast", "npc_headcrab_black", "npc_zombie", "npc_fastzombie",
@@ -98,13 +119,8 @@ void CHLSurvivalRules::Precache( void )
 	{
 		UTIL_PrecacheOther( s_pszPrecache[i] );
 	}
-
-	CBaseEntity::PrecacheModel( "models/combine_super_soldier.mdl" );
-	CBaseEntity::PrecacheModel( "models/combine_soldier.mdl" );
-
-	CBaseEntity::PrecacheScriptSound( "HL2Player.Use" );
-	CBaseEntity::PrecacheScriptSound( "BaseExplosionEffect.Sound" );
 }
+PRECACHE_REGISTER_FN( Survival_PrecacheNPCs );
 
 void CHLSurvivalRules::CreateStandardEntities( void )
 {
