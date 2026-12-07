@@ -56,6 +56,7 @@ ConVar sv_survival_spawn_max_dist( "sv_survival_spawn_max_dist", "3000", FCVAR_N
 ConVar sv_survival_heavy_per_waves( "sv_survival_heavy_per_waves", "8", FCVAR_NOTIFY, "One extra heavy unit (hunter/gunship/strider) allowed alive per N waves." );
 ConVar sv_survival_straggler_time( "sv_survival_straggler_time", "90", FCVAR_NOTIFY, "If only a few enemies are left for this long and none can be found, they are removed so the wave can end." );
 ConVar sv_survival_debug( "sv_survival_debug", "0", FCVAR_CHEAT, "Print director decisions to the console." );
+ConVar sv_survival_canisters( "sv_survival_canisters", "1", FCVAR_NOTIFY, "Deliver headcrabs by canister (1) or spawn them on the ground (0)." );
 
 #define SURVIVAL_RECORDS_FILE	"survival_records.txt"
 
@@ -731,8 +732,11 @@ bool CSurvivalDirector::SpawnQueuedEntry( const SurvivalRosterEntry_t *pEntry )
 	if ( !FindSpawnPosition( pEntry->iFlags, &vecPos, &angles, &pPoint ) )
 		return false;
 
-	if ( pEntry->iFlags & ROSTER_CANISTER )
+	if ( ( pEntry->iFlags & ROSTER_CANISTER ) && sv_survival_canisters.GetBool() )
 	{
+		if ( sv_survival_debug.GetBool() )
+			Msg( "[Survival] spawning %s canister at %.0f %.0f %.0f\n", pEntry->pszName, vecPos.x, vecPos.y, vecPos.z );
+
 		if ( SpawnCanister( pEntry, vecPos ) )
 		{
 			if ( pPoint )
@@ -773,6 +777,9 @@ bool CSurvivalDirector::SpawnQueuedEntry( const SurvivalRosterEntry_t *pEntry )
 
 CAI_BaseNPC *CSurvivalDirector::SpawnNPC( const SurvivalRosterEntry_t *pEntry, const Vector &vecPos, const QAngle &angles, const char *pszSquad, CSurvivalSpawnPoint *pPoint )
 {
+	if ( sv_survival_debug.GetBool() )
+		Msg( "[Survival] spawning %s (%s) at %.0f %.0f %.0f\n", pEntry->pszName, pEntry->pszClassname, vecPos.x, vecPos.y, vecPos.z );
+
 	CBaseEntity *pEnt = CreateEntityByName( pEntry->pszClassname );
 	CAI_BaseNPC *pNPC = pEnt ? pEnt->MyNPCPointer() : NULL;
 	if ( !pNPC )
