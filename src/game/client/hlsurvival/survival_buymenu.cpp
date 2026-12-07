@@ -14,8 +14,6 @@
 #include <vgui/ISurface.h>
 #include <vgui/IVGui.h>
 #include <vgui_controls/Frame.h>
-#include <vgui_controls/PropertySheet.h>
-#include <vgui_controls/PropertyPage.h>
 #include <vgui_controls/Button.h>
 #include <vgui_controls/Label.h>
 
@@ -47,6 +45,10 @@ static int CategoryArmoryMask( int iCategory )
 
 //=============================================================================
 // CSurvivalBuyMenu
+//
+// Layout is done in PerformLayout from the real font height and screen size,
+// so rows never overlap at any resolution. Categories are plain buttons along
+// the top; only the selected category's items are shown.
 //=============================================================================
 class CSurvivalBuyMenu : public Frame
 {
@@ -60,10 +62,11 @@ public:
 	virtual void	OnCommand( const char *pszCommand );
 	virtual void	OnThink( void );
 	virtual void	OnKeyCodeTyped( KeyCode code );
+	virtual void	PerformLayout( void );
 
 private:
-	void	Rebuild();
-	void	UpdateButtons();
+	void	SelectCategory( int iCategory );
+	void	UpdateButtons( bool bForce );
 
 	struct ItemButton_t
 	{
@@ -71,16 +74,19 @@ private:
 		const SurvivalShopItem_t	*pItem;
 	};
 
-	PropertySheet			*m_pSheet;
 	Label					*m_pMoneyLabel;
 	Label					*m_pInfoLabel;
 	Button					*m_pReadyButton;
+	Button					*m_pCloseButton;
+	Button					*m_pCategoryButtons[SURVIVAL_SHOP_CATEGORY_COUNT];
 	CUtlVector<ItemButton_t> m_Buttons;
-	CUtlVector<Panel *>		m_Pages;
 	int						m_iArmoryMask;
+	int						m_iCategory;
 	int						m_iLastMoney;
 	int						m_iLastPhase;
 	int						m_iLastWave;
+	int						m_iLastPerks;
+	bool					m_bLastReady;
 };
 
 static CSurvivalBuyMenu *s_pBuyMenu = NULL;
@@ -96,46 +102,60 @@ CSurvivalBuyMenu::CSurvivalBuyMenu() : BaseClass( NULL, "SurvivalBuyMenu" )
 	SetDeleteSelfOnClose( false );
 	SetMinimizeButtonVisible( false );
 	SetMaximizeButtonVisible( false );
-
-	int iScreenWide, iScreenTall;
-	surface()->GetScreenSize( iScreenWide, iScreenTall );
-	int iWide = MIN( 560, iScreenWide - 40 );
-	int iTall = MIN( 460, iScreenTall - 40 );
-	SetBounds( ( iScreenWide - iWide ) / 2, ( iScreenTall - iTall ) / 2, iWide, iTall );
+	SetMenuButtonVisible( false );
 
 	m_pMoneyLabel = new Label( this, "MoneyLabel", "" );
-	m_pMoneyLabel->SetBounds( 16, 32, iWide - 32, 24 );
-
 	m_pInfoLabel = new Label( this, "InfoLabel", "" );
-	m_pInfoLabel->SetBounds( 16, iTall - 40, iWide - 260, 24 );
-
-	m_pSheet = new PropertySheet( this, "Tabs" );
-	m_pSheet->SetBounds( 12, 60, iWide - 24, iTall - 110 );
-
 	m_pReadyButton = new Button( this, "ReadyButton", "Ready", this, "ready" );
-	m_pReadyButton->SetBounds( iWide - 236, iTall - 42, 108, 28 );
+	m_pCloseButton = new Button( this, "CloseButton", "Close", this, "close" );
 
-	Button *pClose = new Button( this, "CloseButton", "Close", this, "close" );
-	pClose->SetBounds( iWide - 120, iTall - 42, 108, 28 );
+	for ( int iCategory = 0; iCategory < SURVIVAL_SHOP_CATEGORY_COUNT; iCategory++ )
+	{
+		char szCommand[32];
+		Q_snprintf( szCommand, sizeof( szCommand ), "category %d", iCategory );
+		m_pCategoryButtons[iCategory] = new Button( this, s_pszCategoryNames[iCategory], s_pszCategoryNames[iCategory], this, szCommand );
+	}
 
-	m_iArmoryMask = 0;
-	m_iLastMoney = -1;
-	m_iLastPhase = -1;
-	m_iLastWave = -1;
+	// One button per shop item; PerformLayout positions the visible ones.
+	for ( int i = 0; i < SurvivalShop_NumItems(); i++ )
+	{
+		const SurvivalShopItem_t *pItem = SurvivalShop_GetItem( i );
+
+		char szCommand[64];
+		Q_snprintf( szCommand, sizeof( szCommand ), "buy %s", pItem->pszId );
+
+		Button *pButton = new Button( this, pItem->pszId, pItem->pszName, this, szCommand );
+		pButton->SetContentAlignment( Label::a_west );
+
+		ItemButton_t entry = { pButton, pItem };
+		m_Buttons.AddToTail( entry );
+	}
+
+	m_iArmoryMask = SURVIVAL_ARMORY_ALL;
+	m_iCategory = 0;
+	m_iLastMoney = m_iLastPhase = m_iLastWave = m_iLastPerks = -1;
+	m_bLastReady = false;
 
 	SetVisible( false );
 }
 
 void CSurvivalBuyMenu::Open( int iArmoryMask )
 {
-	if ( iArmoryMask != m_iArmoryMask || m_Pages.Count() == 0 )
-	{
-		m_iArmoryMask = iArmoryMask;
-		Rebuild();
-	}
+	m_iArmoryMask = iArmoryMask;
 
-	m_iLastMoney = -1;
-	UpdateButtons();
+	// Start on the first category this armory sells.
+	int iFirst = -1;
+	for ( int iCategory = 0; iCategory < SURVIVAL_SHOP_CATEGORY_COUNT; iCategory++ )
+	{
+		bool bSold = ( m_iArmoryMask & CategoryArmoryMask( iCategory ) ) != 0;
+		m_pCategoryButtons[iCategory]->SetVisible( bSold );
+		if ( bSold && iFirst < 0 )
+			iFirst = iCategory;
+	}
+	if ( iFirst < 0 || !( m_iArmoryMask & CategoryArmoryMask( m_iCategory ) ) )
+		m_iCategory = MAX( 0, iFirst );
+
+	SelectCategory( m_iCategory );
 
 	SetVisible( true );
 	MoveToFront();
@@ -145,54 +165,109 @@ void CSurvivalBuyMenu::Open( int iArmoryMask )
 	Activate();
 }
 
-void CSurvivalBuyMenu::Rebuild()
+void CSurvivalBuyMenu::SelectCategory( int iCategory )
 {
-	// Tear down old pages
-	for ( int i = 0; i < m_Pages.Count(); i++ )
+	m_iCategory = iCategory;
+
+	for ( int i = 0; i < m_Buttons.Count(); i++ )
 	{
-		m_pSheet->RemovePage( m_Pages[i] );
-		m_Pages[i]->MarkForDeletion();
-	}
-	m_Pages.RemoveAll();
-	m_Buttons.RemoveAll();
-
-	int iPageWide = m_pSheet->GetWide() - 16;
-
-	for ( int iCategory = 0; iCategory < SURVIVAL_SHOP_CATEGORY_COUNT; iCategory++ )
-	{
-		if ( !( m_iArmoryMask & CategoryArmoryMask( iCategory ) ) )
-			continue;
-
-		PropertyPage *pPage = new PropertyPage( m_pSheet, s_pszCategoryNames[iCategory] );
-		int y = 8;
-
-		for ( int i = 0; i < SurvivalShop_NumItems(); i++ )
-		{
-			const SurvivalShopItem_t *pItem = SurvivalShop_GetItem( i );
-			if ( pItem->iCategory != iCategory )
-				continue;
-
-			char szCommand[64];
-			Q_snprintf( szCommand, sizeof( szCommand ), "buy %s", pItem->pszId );
-
-			Button *pButton = new Button( pPage, pItem->pszId, pItem->pszName, this, szCommand );
-			pButton->SetBounds( 8, y, iPageWide - 16, 26 );
-			pButton->SetContentAlignment( Label::a_west );
-			y += 30;
-
-			ItemButton_t entry = { pButton, pItem };
-			m_Buttons.AddToTail( entry );
-		}
-
-		m_pSheet->AddPage( pPage, s_pszCategoryNames[iCategory] );
-		m_Pages.AddToTail( pPage );
+		m_Buttons[i].pButton->SetVisible( m_Buttons[i].pItem->iCategory == m_iCategory );
 	}
 
-	if ( m_Pages.Count() > 0 )
-		m_pSheet->SetActivePage( m_Pages[0] );
+	for ( int i = 0; i < SURVIVAL_SHOP_CATEGORY_COUNT; i++ )
+	{
+		m_pCategoryButtons[i]->SetSelected( i == m_iCategory );
+	}
+
+	UpdateButtons( true );
+	InvalidateLayout( true );
 }
 
-void CSurvivalBuyMenu::UpdateButtons()
+void CSurvivalBuyMenu::PerformLayout( void )
+{
+	BaseClass::PerformLayout();
+
+	int iScreenWide, iScreenTall;
+	surface()->GetScreenSize( iScreenWide, iScreenTall );
+
+	// Row height from the font actually used by the buttons, with padding.
+	HFont hFont = m_pCloseButton->GetFont();
+	int iFontTall = hFont ? surface()->GetFontTall( hFont ) : 16;
+	int iRowTall = MAX( 24, iFontTall + iFontTall / 2 + 6 );
+	int iGap = MAX( 4, iRowTall / 6 );
+	int iMargin = MAX( 12, iRowTall / 2 );
+
+	// Count visible items to size the window.
+	int iItems = 0;
+	for ( int i = 0; i < m_Buttons.Count(); i++ )
+	{
+		if ( m_Buttons[i].pButton->IsVisible() )
+			iItems++;
+	}
+
+	int iWide = clamp( iScreenWide / 3, iRowTall * 14, iScreenWide - 40 );
+	int iTitleTall = iRowTall + iMargin;							// frame caption
+	int iHeaderTall = iRowTall + iGap;								// money line
+	int iTabsTall = iRowTall + iGap * 2;							// category buttons
+	int iListTall = MAX( iItems, 1 ) * ( iRowTall + iGap );
+	int iFooterTall = iRowTall + iMargin * 2;
+	int iTall = MIN( iScreenTall - 40, iTitleTall + iHeaderTall + iTabsTall + iListTall + iFooterTall );
+
+	// Keep the window where the player dragged it, but on screen.
+	int x, y;
+	GetPos( x, y );
+	if ( !IsVisible() || x <= 0 || y <= 0 || x + iWide > iScreenWide || y + iTall > iScreenTall )
+	{
+		x = ( iScreenWide - iWide ) / 2;
+		y = ( iScreenTall - iTall ) / 2;
+	}
+	SetBounds( x, y, iWide, iTall );
+
+	int iContentWide = iWide - iMargin * 2;
+	int iY = iTitleTall;
+
+	m_pMoneyLabel->SetBounds( iMargin, iY, iContentWide, iRowTall );
+	iY += iHeaderTall;
+
+	// Category buttons share the row
+	int iVisibleTabs = 0;
+	for ( int i = 0; i < SURVIVAL_SHOP_CATEGORY_COUNT; i++ )
+	{
+		if ( m_pCategoryButtons[i]->IsVisible() )
+			iVisibleTabs++;
+	}
+	int iTabWide = ( iContentWide - iGap * ( MAX( iVisibleTabs, 1 ) - 1 ) ) / MAX( iVisibleTabs, 1 );
+	int iTabX = iMargin;
+	for ( int i = 0; i < SURVIVAL_SHOP_CATEGORY_COUNT; i++ )
+	{
+		if ( !m_pCategoryButtons[i]->IsVisible() )
+			continue;
+
+		m_pCategoryButtons[i]->SetBounds( iTabX, iY, iTabWide, iRowTall );
+		iTabX += iTabWide + iGap;
+	}
+	iY += iTabsTall;
+
+	// Items, one per row
+	for ( int i = 0; i < m_Buttons.Count(); i++ )
+	{
+		Button *pButton = m_Buttons[i].pButton;
+		if ( !pButton->IsVisible() )
+			continue;
+
+		pButton->SetBounds( iMargin, iY, iContentWide, iRowTall );
+		iY += iRowTall + iGap;
+	}
+
+	// Footer
+	int iButtonWide = MAX( iRowTall * 4, iContentWide / 5 );
+	int iFooterY = iTall - iMargin - iRowTall;
+	m_pCloseButton->SetBounds( iWide - iMargin - iButtonWide, iFooterY, iButtonWide, iRowTall );
+	m_pReadyButton->SetBounds( iWide - iMargin - iButtonWide * 2 - iGap, iFooterY, iButtonWide, iRowTall );
+	m_pInfoLabel->SetBounds( iMargin, iFooterY, iContentWide - iButtonWide * 2 - iGap * 2, iRowTall );
+}
+
+void CSurvivalBuyMenu::UpdateButtons( bool bForce )
 {
 	CSurvivalGameState *pState = SurvivalGameState();
 	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
@@ -203,13 +278,17 @@ void CSurvivalBuyMenu::UpdateButtons()
 	int iMoney = pState->GetMoney( iSlot );
 	int iPhase = pState->GetPhase();
 	int iWave = pState->GetWave();
+	int iPerks = pState->GetPerks( iSlot );
+	bool bReady = pState->IsReady( iSlot );
 
-	if ( iMoney == m_iLastMoney && iPhase == m_iLastPhase && iWave == m_iLastWave )
+	if ( !bForce && iMoney == m_iLastMoney && iPhase == m_iLastPhase && iWave == m_iLastWave && iPerks == m_iLastPerks && bReady == m_bLastReady )
 		return;
 
 	m_iLastMoney = iMoney;
 	m_iLastPhase = iPhase;
 	m_iLastWave = iWave;
+	m_iLastPerks = iPerks;
+	m_bLastReady = bReady;
 
 	bool bDuringWave = ( iPhase == SURVIVAL_PHASE_WAVE );
 	int iUnlockWave = bDuringWave ? iWave : iWave + 1;
@@ -218,13 +297,10 @@ void CSurvivalBuyMenu::UpdateButtons()
 	Q_snprintf( szText, sizeof( szText ), "Money: $%d", iMoney );
 	m_pMoneyLabel->SetText( szText );
 
-	if ( bDuringWave )
-		m_pInfoLabel->SetText( "Wave in progress: prices are marked up" );
-	else
-		m_pInfoLabel->SetText( "Buy phase" );
+	m_pInfoLabel->SetText( bDuringWave ? "Wave in progress: prices marked up" : "Buy phase" );
 
 	m_pReadyButton->SetVisible( !bDuringWave );
-	m_pReadyButton->SetText( pState->IsReady( iSlot ) ? "Not ready" : "Ready" );
+	m_pReadyButton->SetText( bReady ? "Not ready" : "Ready" );
 
 	for ( int i = 0; i < m_Buttons.Count(); i++ )
 	{
@@ -235,13 +311,13 @@ void CSurvivalBuyMenu::UpdateButtons()
 		bool bOwnedPerk = ( pItem->iAction == SURVIVAL_GIVE_PERK ) && pState->HasPerk( iSlot, pItem->iAmount );
 
 		if ( iPrice < 0 )
-			Q_snprintf( szText, sizeof( szText ), "%s    (closed during waves)", pItem->pszName );
+			Q_snprintf( szText, sizeof( szText ), "%s  -  closed during waves", pItem->pszName );
 		else if ( pItem->iMinWave > iUnlockWave )
-			Q_snprintf( szText, sizeof( szText ), "%s    (unlocks at wave %d)", pItem->pszName, pItem->iMinWave );
+			Q_snprintf( szText, sizeof( szText ), "%s  -  unlocks at wave %d", pItem->pszName, pItem->iMinWave );
 		else if ( bOwnedPerk )
-			Q_snprintf( szText, sizeof( szText ), "%s    (owned)", pItem->pszName );
+			Q_snprintf( szText, sizeof( szText ), "%s  -  owned", pItem->pszName );
 		else
-			Q_snprintf( szText, sizeof( szText ), "%s    $%d", pItem->pszName, iPrice );
+			Q_snprintf( szText, sizeof( szText ), "%s  -  $%d", pItem->pszName, iPrice );
 
 		pButton->SetText( szText );
 		pButton->SetEnabled( iPrice >= 0 && iPrice <= iMoney && pItem->iMinWave <= iUnlockWave && !bOwnedPerk );
@@ -260,7 +336,7 @@ void CSurvivalBuyMenu::OnThink( void )
 		return;
 	}
 
-	UpdateButtons();
+	UpdateButtons( false );
 }
 
 void CSurvivalBuyMenu::OnCommand( const char *pszCommand )
@@ -270,14 +346,18 @@ void CSurvivalBuyMenu::OnCommand( const char *pszCommand )
 		char szCmd[128];
 		Q_snprintf( szCmd, sizeof( szCmd ), "%s %s\n", SURVIVAL_CMD_BUY, pszCommand + 4 );
 		engine->ClientCmd_Unrestricted( szCmd );
-		m_iLastMoney = -1; // refresh when the server answers
+		return;
+	}
+
+	if ( !Q_strnicmp( pszCommand, "category ", 9 ) )
+	{
+		SelectCategory( clamp( atoi( pszCommand + 9 ), 0, SURVIVAL_SHOP_CATEGORY_COUNT - 1 ) );
 		return;
 	}
 
 	if ( !Q_stricmp( pszCommand, "ready" ) )
 	{
 		engine->ClientCmd_Unrestricted( SURVIVAL_CMD_READY "\n" );
-		m_iLastMoney = -1;
 		return;
 	}
 
