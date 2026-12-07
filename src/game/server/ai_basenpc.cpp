@@ -8157,6 +8157,17 @@ Vector CAI_BaseNPC::EyePosition( void )
 //------------------------------------------------------------------------------
 void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 {
+#ifdef HLSURVIVAL
+	static ConVarRef sv_survival_debug_npcfire( "sv_survival_debug_npcfire" );
+	if ( sv_survival_debug_npcfire.IsValid() && sv_survival_debug_npcfire.GetBool() && GetActiveWeapon() )
+	{
+		Msg( "[NPCAnim] %s seq '%s' act %s event %d (%s) type %d options '%s' weapon %s\n",
+			GetClassname(), GetSequenceName( GetSequence() ), ActivityList_NameForIndex( GetActivity() ),
+			pEvent->event, EventList_NameForIndex( pEvent->event ) ? EventList_NameForIndex( pEvent->event ) : "?",
+			pEvent->type, pEvent->options ? pEvent->options : "", GetActiveWeapon()->GetClassname() );
+	}
+#endif
+
 	// UNDONE: Share this code into CBaseAnimating as appropriate?
 	switch( pEvent->event )
 	{
