@@ -113,6 +113,29 @@ inline CHalfLife2* HL2GameRules()
 	return static_cast<CHalfLife2*>(g_pGameRules);
 }
 
+//-----------------------------------------------------------------------------
+// Safe versions for code shared with HL2MP-based games, where g_pGameRules is
+// not a CHalfLife2: calling through HL2GameRules() there reads a wrong vtable
+// slot / member (HL Survival crashed in CNPC_Zombine::AllowedToSprint).
+//-----------------------------------------------------------------------------
+inline bool HL2_IsAlyxInDarknessMode()
+{
+#ifdef HL2MP
+	return false;
+#else
+	return HL2_IsAlyxInDarknessMode();
+#endif
+}
+
+inline bool HL2_MegaPhyscannonActive()
+{
+#ifdef HL2MP
+	return false;
+#else
+	return HL2_MegaPhyscannonActive();
+#endif
+}
+
 
 
 #endif // HL2_GAMERULES_H
