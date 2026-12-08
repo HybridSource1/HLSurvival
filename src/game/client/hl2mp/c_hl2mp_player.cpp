@@ -56,6 +56,10 @@ IMPLEMENT_CLIENTCLASS_DT(C_HL2MP_Player, DT_HL2MP_Player, CHL2MP_Player)
 	RecvPropDataTable( "hl2mpnonlocaldata", 0, 0, &REFERENCE_RECV_TABLE( DT_HL2MPNonLocalPlayerExclusive ) ),
 
 	RecvPropEHandle( RECVINFO( m_hRagdoll ) ),
+#ifdef HLSURVIVAL
+	RecvPropEHandle( RECVINFO( m_hSurvivalPickup ) ),
+	RecvPropInt( RECVINFO( m_iSurvivalPickupType ) ),
+#endif
 	RecvPropInt( RECVINFO( m_iSpawnInterpCounter ) ),
 	RecvPropInt( RECVINFO( m_iPlayerSoundType) ),
 

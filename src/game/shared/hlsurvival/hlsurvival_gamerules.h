@@ -60,6 +60,9 @@ public:
 	virtual bool	ClientCommand( CBaseEntity *pEdict, const CCommand &args );
 	virtual void	ClientDisconnected( edict_t *pClient );
 	virtual bool	CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapon *pWeapon );
+#ifdef GAME_DLL
+	virtual bool	CanHaveItem( CBasePlayer *pPlayer, CItem *pItem );
+#endif
 	virtual int		WeaponShouldRespawn( CBaseCombatWeapon *pWeapon );
 	virtual bool	FAllowNPCs( void ) { return true; }
 	virtual void	GoToIntermission( void );

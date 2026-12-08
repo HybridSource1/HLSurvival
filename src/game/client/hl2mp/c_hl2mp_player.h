@@ -131,6 +131,12 @@ private:
 	CInterpolatedVar< QAngle >	m_iv_angEyeAngles;
 
 	EHANDLE	m_hRagdoll;
+#ifdef HLSURVIVAL
+public:
+	EHANDLE	m_hSurvivalPickup;
+	int		m_iSurvivalPickupType;
+private:
+#endif
 
 	int	m_headYawPoseParam;
 	int	m_headPitchPoseParam;

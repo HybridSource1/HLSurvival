@@ -91,6 +91,10 @@ IMPLEMENT_SERVERCLASS_ST(CHL2MP_Player, DT_HL2MP_Player)
 	SendPropDataTable( "hl2mpnonlocaldata", 0, &REFERENCE_SEND_TABLE( DT_HL2MPNonLocalPlayerExclusive ), SendProxy_SendNonLocalDataTable ),
 
 	SendPropEHandle( SENDINFO( m_hRagdoll ) ),
+#ifdef HLSURVIVAL
+	SendPropEHandle( SENDINFO( m_hSurvivalPickup ) ),
+	SendPropInt( SENDINFO( m_iSurvivalPickupType ), 4, SPROP_UNSIGNED ),
+#endif
 	SendPropInt( SENDINFO( m_iSpawnInterpCounter), 4 ),
 	SendPropInt( SENDINFO( m_iPlayerSoundType), 3 ),
 	

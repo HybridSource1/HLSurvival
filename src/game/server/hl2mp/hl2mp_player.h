@@ -138,6 +138,10 @@ public:
 
 	// Tracks our ragdoll entity.
 	CNetworkHandle( CBaseEntity, m_hRagdoll );	// networked entity handle 
+#ifdef HLSURVIVAL
+	CNetworkHandle( CBaseEntity, m_hSurvivalPickup );	// item the player is looking at
+	CNetworkVar( int, m_iSurvivalPickupType );
+#endif
 
 	virtual bool	CanHearAndReadChatFrom( CBasePlayer *pPlayer );
 

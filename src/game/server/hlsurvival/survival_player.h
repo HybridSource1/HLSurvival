@@ -37,12 +37,29 @@ public:
 	virtual bool	ClientCommand( const CCommand &args ) OVERRIDE;
 	void			DropActiveWeapon( void );
 
+	// Look-and-use pickups
+	virtual void	PlayerUse( void ) OVERRIDE;
+	virtual CBaseEntity *GiveNamedItem( const char *szName, int iSubType = 0 ) OVERRIDE;
+	virtual void	UpdateOnRemove( void ) OVERRIDE;
+	static int		GetPickupType( CBaseEntity *pEntity );
+	static bool		IsPickupInFlight( CBaseEntity *pEntity );
+
 private:
 	// Picks a sequence for an HL2MP player activity. Uses the HL2MP player
 	// animations when the model has them, otherwise the HL2 NPC equivalents,
 	// so the HL2 citizen/rebel models animate correctly as players.
 	int				SelectPlayerSequence( Activity hl2mpActivity, float flSpeed, Activity *pChosen );
 	Activity		SelectPlayerGesture( Activity hl2mpGesture );
+
+	CBaseEntity		*FindPickupTarget( int *pType );
+	void			UpdatePickup( void );
+	void			StartPull( CBaseEntity *pEntity );
+	void			FinishPull( void );
+	void			ReleasePull( bool bTryGive );
+
+	EHANDLE			m_hPulling;
+	float			m_flPullStart;
+	Vector			m_vecPullStart;
 };
 
 inline CHLSurvival_Player *ToHLSurvivalPlayer( CBaseEntity *pEntity )

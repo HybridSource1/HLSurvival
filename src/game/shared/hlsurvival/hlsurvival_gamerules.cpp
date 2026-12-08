@@ -477,8 +477,27 @@ void CHLSurvivalRules::ClientDisconnected( edict_t *pClient )
 bool g_bSurvivalCheatGive = false;
 #endif
 
+#ifdef GAME_DLL
+extern bool g_bSurvivalAllowPickup;
+extern ConVar sv_survival_use_pickup;
+
+bool CHLSurvivalRules::CanHaveItem( CBasePlayer *pPlayer, CItem *pItem )
+{
+	// Ground items need to be looked at and +used (see survival_player.cpp).
+	if ( sv_survival_use_pickup.GetBool() && !g_bSurvivalAllowPickup )
+		return false;
+
+	return BaseClass::CanHaveItem( pPlayer, pItem );
+}
+#endif
+
 bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapon *pWeapon )
 {
+#ifdef GAME_DLL
+	if ( sv_survival_use_pickup.GetBool() && !g_bSurvivalAllowPickup )
+		return false;
+#endif
+
 	// Downed players can't pick anything up.
 	if ( IsPlayerDowned( pPlayer ) )
 		return false;

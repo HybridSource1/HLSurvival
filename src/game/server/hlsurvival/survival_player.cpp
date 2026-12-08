@@ -9,6 +9,9 @@
 #include "hlsurvival_gamerules.h"
 #include "team.h"
 #include "npcevent.h"
+#include "items.h"
+#include "in_buttons.h"
+#include "survival_pickup_shared.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -120,6 +123,8 @@ void CHLSurvival_Player::PreThink( void )
 	{
 		HLSurvivalRules()->PlayerPreThink( this );
 	}
+
+	UpdatePickup();
 }
 
 int CHLSurvival_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
@@ -377,4 +382,278 @@ void CHLSurvival_Player::DropActiveWeapon( void )
 
 	Weapon_Drop( pWeapon, NULL, &vecThrow );
 	SwitchToNextBestWeapon( NULL );
+}
+
+//=============================================================================
+// Look-and-use pickups (Dishonored style)
+//
+// Ground items and weapons don't pick up on touch (the gamerules block it
+// unless g_bSurvivalAllowPickup is set). The player looks at one, presses
+// +use, and it flies to them over a fraction of a second, then is given.
+//=============================================================================
+ConVar sv_survival_use_pickup( "sv_survival_use_pickup", "1", FCVAR_NOTIFY | FCVAR_REPLICATED, "Items and weapons must be looked at and +used to pick up (0 = HL2 touch pickup)." );
+ConVar sv_survival_pickup_range( "sv_survival_pickup_range", "120", FCVAR_NOTIFY, "How far away you can +use an item." );
+ConVar sv_survival_pickup_time( "sv_survival_pickup_time", "0.22", FCVAR_NOTIFY, "How long an item takes to fly to you, in seconds." );
+
+bool g_bSurvivalAllowPickup = false;
+static CUtlVector<EHANDLE> s_PickupsInFlight;
+
+int CHLSurvival_Player::GetPickupType( CBaseEntity *pEntity )
+{
+	if ( !pEntity || pEntity->IsMarkedForDeletion() || pEntity->IsEffectActive( EF_NODRAW ) )
+		return SURVIVAL_PICKUP_NONE;
+
+	CBaseCombatWeapon *pWeapon = pEntity->MyCombatWeaponPointer();
+	if ( pWeapon )
+	{
+		if ( pWeapon->GetOwner() || pWeapon->HasSpawnFlags( SF_WEAPON_NO_PLAYER_PICKUP ) )
+			return SURVIVAL_PICKUP_NONE;
+		if ( FClassnameIs( pWeapon, "weapon_frag" ) )
+			return SURVIVAL_PICKUP_GRENADE;
+		return SURVIVAL_PICKUP_WEAPON;
+	}
+
+	CItem *pItem = dynamic_cast<CItem *>( pEntity );
+	if ( !pItem || pItem->GetMoveParent() )
+		return SURVIVAL_PICKUP_NONE;
+
+	const char *pszClass = pEntity->GetClassname();
+	if ( FStrEq( pszClass, "item_healthkit" ) )
+		return SURVIVAL_PICKUP_HEALTHKIT;
+	if ( FStrEq( pszClass, "item_healthvial" ) )
+		return SURVIVAL_PICKUP_HEALTHVIAL;
+	if ( FStrEq( pszClass, "item_battery" ) )
+		return SURVIVAL_PICKUP_BATTERY;
+	if ( !Q_strnicmp( pszClass, "item_ammo", 9 ) || !Q_strnicmp( pszClass, "item_box", 8 ) ||
+		 !Q_strnicmp( pszClass, "item_css_ammo", 13 ) || FStrEq( pszClass, "item_rpg_round" ) )
+		return SURVIVAL_PICKUP_AMMO;
+	return SURVIVAL_PICKUP_ITEM;
+}
+
+bool CHLSurvival_Player::IsPickupInFlight( CBaseEntity *pEntity )
+{
+	for ( int i = 0; i < s_PickupsInFlight.Count(); i++ )
+	{
+		if ( s_PickupsInFlight[i].Get() == pEntity )
+			return true;
+	}
+	return false;
+}
+
+CBaseEntity *CHLSurvival_Player::FindPickupTarget( int *pType )
+{
+	*pType = SURVIVAL_PICKUP_NONE;
+	if ( !IsAlive() || IsObserver() || ( HLSurvivalRules() && HLSurvivalRules()->IsPlayerDowned( this ) ) )
+		return NULL;
+
+	float flRange = sv_survival_pickup_range.GetFloat();
+	Vector vecEye = EyePosition();
+	Vector vecForward;
+	EyeVectors( &vecForward );
+
+	CBaseEntity *pList[128];
+	int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), vecEye, flRange, 0 );
+
+	CBaseEntity *pBest = NULL;
+	float flBestScore = -FLT_MAX;
+	for ( int i = 0; i < nCount; i++ )
+	{
+		CBaseEntity *pEnt = pList[i];
+		int iType = GetPickupType( pEnt );
+		if ( iType == SURVIVAL_PICKUP_NONE || IsPickupInFlight( pEnt ) )
+			continue;
+
+		Vector vecCenter = pEnt->WorldSpaceCenter();
+		Vector vecDir = vecCenter - vecEye;
+		float flDist = vecDir.NormalizeInPlace();
+		if ( flDist > flRange )
+			continue;
+
+		// Wider cone up close, tighter far away (roughly the item's size on screen).
+		float flRadius = MAX( 8.0f, pEnt->BoundingRadius() );
+		float flMinDot = cosf( MIN( atanf( ( flRadius + 6.0f ) / MAX( flDist, 1.0f ) ), DEG2RAD( 40.0f ) ) );
+		float flDot = DotProduct( vecDir, vecForward );
+		if ( flDot < flMinDot )
+			continue;
+
+		trace_t tr;
+		UTIL_TraceLine( vecEye, vecCenter, MASK_SOLID & ~CONTENTS_MONSTER, this, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction < 1.0f && tr.m_pEnt != pEnt )
+			continue;
+
+		float flScore = flDot * 4.0f - flDist / flRange;
+		if ( flScore > flBestScore )
+		{
+			flBestScore = flScore;
+			pBest = pEnt;
+			*pType = iType;
+		}
+	}
+
+	return pBest;
+}
+
+void CHLSurvival_Player::UpdatePickup( void )
+{
+	if ( m_hPulling.Get() )
+	{
+		if ( !IsAlive() || IsObserver() )
+		{
+			ReleasePull( false );
+		}
+		else
+		{
+			float flTime = MAX( 0.05f, sv_survival_pickup_time.GetFloat() );
+			float t = ( gpGlobals->curtime - m_flPullStart ) / flTime;
+			if ( t >= 1.0f )
+			{
+				FinishPull();
+			}
+			else
+			{
+				Vector vecForward;
+				EyeVectors( &vecForward );
+				Vector vecTarget = EyePosition() + vecForward * 14.0f - Vector( 0, 0, 14.0f );
+				float flEase = t * t * ( 3.0f - 2.0f * t );
+				m_hPulling->SetAbsOrigin( Lerp( flEase, m_vecPullStart, vecTarget ) );
+				QAngle ang = m_hPulling->GetAbsAngles();
+				ang[YAW] += 540.0f * gpGlobals->frametime;
+				m_hPulling->SetAbsAngles( ang );
+			}
+		}
+	}
+	else if ( m_hPulling.IsValid() == false && m_flPullStart != 0.0f )
+	{
+		m_flPullStart = 0.0f;	// the item got removed mid-flight
+	}
+
+	int iType = SURVIVAL_PICKUP_NONE;
+	CBaseEntity *pTarget = ( sv_survival_use_pickup.GetBool() && !m_hPulling.Get() ) ? FindPickupTarget( &iType ) : NULL;
+	if ( m_hSurvivalPickup.Get() != pTarget )
+		m_hSurvivalPickup = pTarget;
+	if ( m_iSurvivalPickupType != iType )
+		m_iSurvivalPickupType = iType;
+}
+
+void CHLSurvival_Player::PlayerUse( void )
+{
+	if ( sv_survival_use_pickup.GetBool() && ( m_afButtonPressed & IN_USE ) && !m_hPulling.Get() )
+	{
+		CBaseEntity *pTarget = m_hSurvivalPickup.Get();
+		if ( pTarget && GetPickupType( pTarget ) != SURVIVAL_PICKUP_NONE && !IsPickupInFlight( pTarget ) )
+		{
+			StartPull( pTarget );
+			return;
+		}
+	}
+
+	BaseClass::PlayerUse();
+}
+
+void CHLSurvival_Player::StartPull( CBaseEntity *pEntity )
+{
+	// Take it out of physics and fly it in by hand.
+	pEntity->VPhysicsDestroyObject();
+	pEntity->SetMoveType( MOVETYPE_NONE );
+	pEntity->AddSolidFlags( FSOLID_NOT_SOLID );
+	pEntity->SetAbsVelocity( vec3_origin );
+	pEntity->SetGroundEntity( NULL );
+	pEntity->SetThink( NULL );
+	pEntity->SetTouch( NULL );
+
+	m_hPulling = pEntity;
+	m_flPullStart = gpGlobals->curtime;
+	m_vecPullStart = pEntity->GetAbsOrigin();
+	s_PickupsInFlight.AddToTail( pEntity );
+
+	m_hSurvivalPickup = NULL;
+	m_iSurvivalPickupType = SURVIVAL_PICKUP_NONE;
+}
+
+void CHLSurvival_Player::FinishPull( void )
+{
+	ReleasePull( true );
+}
+
+void CHLSurvival_Player::ReleasePull( bool bTryGive )
+{
+	CBaseEntity *pEntity = m_hPulling.Get();
+	m_hPulling = NULL;
+	m_flPullStart = 0.0f;
+	if ( !pEntity )
+		return;
+
+	s_PickupsInFlight.FindAndRemove( pEntity );
+	pEntity->RemoveSolidFlags( FSOLID_NOT_SOLID );
+
+	bool bTaken = false;
+	CBaseCombatWeapon *pWeapon = pEntity->MyCombatWeaponPointer();
+	CItem *pItem = pWeapon ? NULL : dynamic_cast<CItem *>( pEntity );
+
+	if ( bTryGive )
+	{
+		bool bOld = g_bSurvivalAllowPickup;
+		g_bSurvivalAllowPickup = true;
+		if ( pWeapon )
+		{
+			bTaken = BumpWeapon( pWeapon );
+		}
+		else if ( pItem )
+		{
+			pItem->ItemTouch( this );
+			bTaken = pItem->IsMarkedForDeletion() || pItem->IsEffectActive( EF_NODRAW );
+		}
+		g_bSurvivalAllowPickup = bOld;
+
+		if ( pWeapon && pWeapon->GetOwner() == this )
+			bTaken = true;
+	}
+
+	if ( bTaken )
+		return;
+
+	if ( bTryGive )
+		ClientPrint( this, HUD_PRINTCENTER, "You can't carry any more of that" );
+
+	// Couldn't take it: drop it in front of the player.
+	Vector vecForward;
+	EyeVectors( &vecForward );
+	Vector vecToss = vecForward * 60.0f + Vector( 0, 0, 60.0f );
+	if ( pWeapon )
+	{
+		pWeapon->Drop( vecToss );
+	}
+	else
+	{
+		pEntity->SetMoveType( MOVETYPE_VPHYSICS );
+		IPhysicsObject *pPhys = pEntity->VPhysicsInitNormal( SOLID_VPHYSICS, pEntity->GetSolidFlags(), false );
+		if ( pPhys )
+		{
+			pPhys->Wake();
+			pPhys->SetVelocity( &vecToss, NULL );
+		}
+		else
+		{
+			pEntity->SetMoveType( MOVETYPE_FLYGRAVITY );
+			pEntity->SetAbsVelocity( vecToss );
+		}
+		if ( pItem )
+			pItem->SetTouch( &CItem::ItemTouch );
+	}
+}
+
+CBaseEntity *CHLSurvival_Player::GiveNamedItem( const char *szName, int iSubType )
+{
+	// Things handed over by code (shop, loadout, give, map equip) skip the +use rule.
+	bool bOld = g_bSurvivalAllowPickup;
+	g_bSurvivalAllowPickup = true;
+	CBaseEntity *pResult = BaseClass::GiveNamedItem( szName, iSubType );
+	g_bSurvivalAllowPickup = bOld;
+	return pResult;
+}
+
+void CHLSurvival_Player::UpdateOnRemove( void )
+{
+	ReleasePull( false );
+	BaseClass::UpdateOnRemove();
 }
