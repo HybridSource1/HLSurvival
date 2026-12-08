@@ -17,6 +17,7 @@
 #ifdef HLSURVIVAL
 #include "survival_movement.h"
 #include "survival_viewbob.h"
+#include "iinput.h"
 #endif
 
 // Don't alias here
@@ -963,14 +964,6 @@ void C_HL2MP_Player::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNea
 
 		BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
 
-#ifdef HLSURVIVAL
-	// Footstep-synced bob, landing dip, strafe roll, stair smoothing (visual only).
-	if ( IsLocalPlayer() && !IsObserver() )
-	{
-		SurvivalViewBob_ApplyCamera( this, eyeOrigin, eyeAngles );
-	}
-#endif
-
 		eyeOrigin = origin;
 		
 		Vector vForward; 
@@ -996,6 +989,14 @@ void C_HL2MP_Player::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNea
 	}
 
 	BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
+
+#ifdef HLSURVIVAL
+	// Footstep-synced bob, landing dip, strafe roll, stair smoothing (visual only).
+	if ( IsLocalPlayer() && !IsObserver() )
+	{
+		SurvivalViewBob_ApplyCamera( this, eyeOrigin, eyeAngles );
+	}
+#endif
 
 }
 
@@ -1257,3 +1258,46 @@ void C_HL2MP_Player::PostThink( void )
 		SetCollisionBounds( VEC_CROUCH_TRACE_MIN, VEC_CROUCH_TRACE_MAX );
 	}
 }
+#ifdef HLSURVIVAL
+//-----------------------------------------------------------------------------
+// survival_debug_view: print the local player's view state (floating viewmodel debugging).
+//-----------------------------------------------------------------------------
+CON_COMMAND( survival_debug_view, "Print the local player's view/viewmodel state." )
+{
+	C_HL2MP_Player *pPlayer = C_HL2MP_Player::GetLocalHL2MPPlayer();
+	if ( !pPlayer )
+	{
+		Msg( "No local player\n" );
+		return;
+	}
+
+	Vector eye = pPlayer->EyePosition();
+	Msg( "Player %d: model %s lifestate %d observer %d drawlocal %d thirdperson %d\n",
+		pPlayer->entindex(), modelinfo->GetModelName( pPlayer->GetModel() ), (int)pPlayer->m_lifeState,
+		pPlayer->IsObserver() ? 1 : 0, C_BasePlayer::ShouldDrawLocalPlayer() ? 1 : 0, ::input->CAM_IsThirdPerson() ? 1 : 0 );
+	Msg( "  origin %.0f %.0f %.0f  eye %.0f %.0f %.0f  viewoffset %.0f %.0f %.0f\n",
+		pPlayer->GetAbsOrigin().x, pPlayer->GetAbsOrigin().y, pPlayer->GetAbsOrigin().z, eye.x, eye.y, eye.z,
+		pPlayer->GetViewOffset().x, pPlayer->GetViewOffset().y, pPlayer->GetViewOffset().z );
+
+	for ( int i = 0; i < MAX_VIEWMODELS; i++ )
+	{
+		C_BaseViewModel *vm = pPlayer->GetViewModel( i );
+		if ( !vm )
+		{
+			Msg( "  viewmodel %d: none\n", i );
+			continue;
+		}
+		Msg( "  viewmodel %d: ent %d model %s owner %d origin %.0f %.0f %.0f nodraw %d predictable %d\n", i, vm->entindex(),
+			vm->GetModel() ? modelinfo->GetModelName( vm->GetModel() ) : "none", vm->GetOwner() ? vm->GetOwner()->entindex() : -1,
+			vm->GetAbsOrigin().x, vm->GetAbsOrigin().y, vm->GetAbsOrigin().z, vm->IsEffectActive( EF_NODRAW ) ? 1 : 0, vm->GetPredictable() ? 1 : 0 );
+	}
+
+	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
+	if ( pWeapon )
+	{
+		Msg( "  weapon %s: ent %d model %s origin %.0f %.0f %.0f shoulddraw %d\n", pWeapon->GetClassname(), pWeapon->entindex(),
+			pWeapon->GetModel() ? modelinfo->GetModelName( pWeapon->GetModel() ) : "none",
+			pWeapon->GetAbsOrigin().x, pWeapon->GetAbsOrigin().y, pWeapon->GetAbsOrigin().z, pWeapon->ShouldDraw() ? 1 : 0 );
+	}
+}
+#endif
