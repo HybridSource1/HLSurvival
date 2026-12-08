@@ -194,14 +194,16 @@ void CPlayerAnimState::ComputePlaybackRate()
 
 	bool isMoving = ( speed > 0.5f ) ? true : false;
 
-	float maxspeed = GetOuter()->GetSequenceGroundSpeed( GetOuter()->GetSequence() );
+	float maxspeed = GetOuter()->GetModelPtr() ? GetOuter()->GetSequenceGroundSpeed( GetOuter()->GetSequence() ) : 0.0f;
 	
-	if ( isMoving && ( maxspeed > 0.0f ) )
+	// Sequences with (almost) no ground movement (idles, or HL2 NPC animations used by
+	// HL Survival players) would get a near-infinite rate; leave those at 1.
+	if ( isMoving && ( maxspeed > 1.0f ) )
 	{
 		float flFactor = 1.0f;
 
 		// Note this gets set back to 1.0 if sequence changes due to ResetSequenceInfo below
-		GetOuter()->SetPlaybackRate( ( speed * flFactor ) / maxspeed );
+		GetOuter()->SetPlaybackRate( clamp( ( speed * flFactor ) / maxspeed, 0.0f, 4.0f ) );
 
 		// BUG BUG:
 		// This stuff really should be m_flPlaybackRate = speed / m_flGroundSpeed

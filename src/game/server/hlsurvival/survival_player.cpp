@@ -242,6 +242,9 @@ Activity CHLSurvival_Player::SelectPlayerGesture( Activity hl2mpGesture )
 
 void CHLSurvival_Player::SetAnimation( PLAYER_ANIM playerAnim )
 {
+	if ( !GetModelPtr() )
+		return;
+
 	float flSpeed = GetAbsVelocity().Length2D();
 
 	if ( GetFlags() & ( FL_FROZEN | FL_ATCONTROLS ) )
