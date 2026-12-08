@@ -1,10 +1,6 @@
-<html><body style="background:#1a1a1a;color:#e8e8e8;font-family:Verdana,sans-serif;padding:12px">
-<h2 style="color:#f0a030">HL SURVIVAL</h2>
-<p>Co-op wave survival for up to 4 players.</p>
-<ul>
-<li>Kill enemies to earn credits. Spend them at an armory (walk up, press USE).</li>
-<li><b>F3</b>: ready up during the buy phase to start the next wave early.</li>
-<li>Downed? A teammate can revive you by holding USE on you.</li>
-<li>Waves get harder as they go. Stick together.</li>
-</ul>
-</body></html>
+HL SURVIVAL - co-op wave survival for up to 4 players.
+
+- Kill enemies to earn credits. Spend them at an armory (walk up, press USE).
+- F3: ready up during the buy phase to start the next wave early.
+- Downed? A teammate can revive you by holding USE on you.
+- Waves get harder as they go. Stick together.

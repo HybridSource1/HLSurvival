@@ -21,6 +21,8 @@ END_SEND_TABLE()
 // the HL2MP player models have one blended run).
 static const float SURVIVAL_PLAYER_WALK_SPEED = 150.0f;
 
+ConVar sv_survival_player_npcanims( "sv_survival_player_npcanims", "1", 0, "Animate players on HL2 character models with the HL2 NPC animations (0 = HL2MP player animations only)." );
+
 //-----------------------------------------------------------------------------
 // Spawning, loadout, character model, teams
 //-----------------------------------------------------------------------------
@@ -197,7 +199,7 @@ int CHLSurvival_Player::SelectPlayerSequence( Activity hl2mpActivity, float flSp
 	candidates[nCandidates++] = Weapon_TranslateActivity( hl2mpActivity );
 	candidates[nCandidates++] = hl2mpActivity;
 
-	Activity npcAct = Survival_NPCActivityFor( hl2mpActivity, bArmed, flSpeed, false );
+	Activity npcAct = sv_survival_player_npcanims.GetBool() ? Survival_NPCActivityFor( hl2mpActivity, bArmed, flSpeed, false ) : ACT_INVALID;
 	if ( npcAct != ACT_INVALID )
 	{
 		candidates[nCandidates++] = Weapon_TranslateActivity( npcAct );
@@ -227,7 +229,7 @@ Activity CHLSurvival_Player::SelectPlayerGesture( Activity hl2mpGesture )
 {
 	Activity candidates[3];
 	candidates[0] = Weapon_TranslateActivity( hl2mpGesture );
-	Activity npcAct = Survival_NPCActivityFor( hl2mpGesture, true, 0.0f, false );
+	Activity npcAct = sv_survival_player_npcanims.GetBool() ? Survival_NPCActivityFor( hl2mpGesture, true, 0.0f, false ) : ACT_INVALID;
 	candidates[1] = ( npcAct != ACT_INVALID ) ? Weapon_TranslateActivity( npcAct ) : ACT_INVALID;
 	candidates[2] = npcAct;
 
