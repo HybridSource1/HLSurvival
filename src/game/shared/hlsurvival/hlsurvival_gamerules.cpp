@@ -38,6 +38,9 @@ ConVar sv_survival_friendly_fire( "sv_survival_friendly_fire", "0", FCVAR_NOTIFY
 CHLSurvivalRules::CHLSurvivalRules()
 {
 #ifndef CLIENT_DLL
+	// Build stamp, so a console log shows which server.dll is running.
+	Msg( "HL Survival server build %s %s\n", __DATE__, __TIME__ );
+
 	m_pDirector = new CSurvivalDirector( this );
 	m_bChangeLevelDone = false;
 
