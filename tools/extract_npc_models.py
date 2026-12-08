@@ -9,6 +9,11 @@ Metrocops and rebels get HL2MP's player versions and A-pose / never fire.
 Files in the mod folder win over every VPK, so copying HL2's versions there fixes it.
 
 Usage:
+  Put this script in the game folder (next to mod_hlsurvival) and run it
+  (double-click, or: python3 extract_npc_models.py). It finds Source SDK Base
+  2013 Multiplayer in your Steam libraries by itself.
+
+  Or give the paths yourself:
   python3 extract_npc_models.py <path to hl2_misc_dir.vpk> <path to mod_hlsurvival>
 
 Example (Linux):
@@ -33,10 +38,51 @@ def read_cstr(f):
             return out.decode("latin-1")
         out += c
 
+def steam_libraries():
+    homes = [os.path.expanduser(p) for p in ("~/.local/share/Steam", "~/.steam/steam", "~/.steam/root",
+             "~/.var/app/com.valvesoftware.Steam/.local/share/Steam")]
+    homes += ["C:/Program Files (x86)/Steam", "C:/Program Files/Steam"]
+    libs = []
+    for h in homes:
+        vdf = os.path.join(h, "steamapps", "libraryfolders.vdf")
+        if os.path.isfile(vdf):
+            for line in open(vdf, encoding="utf-8", errors="ignore"):
+                parts = line.strip().split('"')
+                if len(parts) >= 4 and parts[1] == "path":
+                    libs.append(parts[3].replace("\\\\", "/"))
+        if os.path.isdir(h):
+            libs.append(h)
+    seen, out = set(), []
+    for l in libs:
+        k = os.path.realpath(l)
+        if k not in seen:
+            seen.add(k); out.append(l)
+    return out
+
+def find_vpk():
+    for lib in steam_libraries():
+        sdk = os.path.join(lib, "steamapps", "common", "Source SDK Base 2013 Multiplayer")
+        for rel in ("hl2/hl2_misc_dir.vpk", "hl2_complete/hl2_complete_misc_dir.vpk"):
+            p = os.path.join(sdk, rel)
+            if os.path.isfile(p):
+                return p
+    return None
+
 def main():
-    if len(sys.argv) != 3:
-        print(__doc__); sys.exit(1)
-    dir_vpk, mod = sys.argv[1], sys.argv[2]
+    if len(sys.argv) == 3:
+        dir_vpk, mod = sys.argv[1], sys.argv[2]
+    else:
+        here = os.path.dirname(os.path.abspath(__file__))
+        mod = os.path.join(here, "mod_hlsurvival")
+        if not os.path.isdir(mod):
+            mod = os.path.join(os.path.dirname(here), "game", "mod_hlsurvival")
+        if not os.path.isdir(mod):
+            sys.exit("Can't find mod_hlsurvival next to this script. Put the script in the game folder.")
+        dir_vpk = find_vpk()
+        if not dir_vpk:
+            sys.exit("Can't find Source SDK Base 2013 Multiplayer. Run with the paths: " + __doc__)
+        print("HL2 content: " + dir_vpk)
+        print("Mod folder:  " + mod)
     if not dir_vpk.endswith("_dir.vpk"):
         sys.exit("Give the *_dir.vpk file (e.g. hl2_misc_dir.vpk)")
     base = dir_vpk[:-len("_dir.vpk")]
@@ -81,4 +127,8 @@ def main():
     print("Copied %d files into %s" % (count, mod))
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        if len(sys.argv) != 3 and sys.stdin and sys.stdin.isatty():
+            input("Press Enter to close...")
