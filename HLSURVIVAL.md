@@ -37,7 +37,7 @@ HL Survival still builds on HL2MP's code (networking, weapons, prediction) but n
 - **Player:** `CHLSurvival_Player` / `C_HLSurvival_Player` (`hlsurvival/survival_player.*`, `hlsurvival/c_survival_player.*`) is the `player` entity. Loadout, fixed per-slot rebel models, no teams (everyone `TEAM_UNASSIGNED`, spectators allowed), downed/revive, late-join spectate, view bob. `CHL2MP_Player` is stock again.
 - **Player animation:** players use HL2's rebel models. `CHLSurvival_Player::SetAnimation` tries the HL2MP player activity first, then the HL2 NPC activity through the weapon's NPC activity table (`ACT_RUN_AIM` -> `ACT_RUN_AIM_RIFLE`...). The sequence is picked on the server and networked, so other players animate.
 - **Rules:** no frag/time limit, ready-restart or cl_playermodel/team switching; map items don't respawn.
-- **Content:** `gameinfo.txt` mounts HL2 + episodes first and HL2MP last (only for files HL2 lacks, e.g. S.L.A.M.), so NPCs load HL2's NPC models instead of HL2DM's same-named player models.
+- **Content:** `gameinfo.txt` mounts classic HL2 (hl2/*.vpk) before HL2MP so NPCs load HL2's NPC models instead of HL2DM's same-named player models; HL2MP (UI, viewmodels) comes next, then hl2_complete.
 - **UI:** own `GameMenu.res`, `motd.txt`, scoreboard says "Survivors".
 - **Weapons** keep their HL2 entity names (`weapon_smg1`...) so HL2 maps and NPC keyvalues work; NPC support is built into `CWeaponHL2MPBase`.
 

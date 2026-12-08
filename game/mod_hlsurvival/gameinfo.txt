@@ -23,14 +23,14 @@
 		//
 		// Content order, highest priority first:
 		//   1. this mod (custom VPKs, then loose files)
-		//   2. hl2_complete / hl2 (HL2 + episodes, shipped with Source SDK Base 2013 MP)
-		//   3. Episode Two / Episode One from the user's own Half-Life 2 install (app 220)
-		//   4. Counter-Strike: Source (app 240) for the CS:S weapon models and sounds
-		//   5. HL2MP, LAST, only for the few files HL2 doesn't have (S.L.A.M.).
-		//      HL2MP's player models share file names with HL2's NPC models
-		//      (combine_soldier, police, group03 citizens); keeping HL2 first means
-		//      NPCs get their real NPC models and animations. Players use the HL2
-		//      rebel models; the player code animates them with NPC animations.
+		//   2. classic HL2 (hl2/*.vpk). HL2MP's player models share file names with
+		//      HL2's NPC models (combine_soldier, police, group03 citizens); HL2 must
+		//      win so NPCs get their real NPC models and animations.
+		//   3. HL2MP (UI, HUD materials, viewmodels and other MP content)
+		//   4. hl2_complete (HL2 + episodes as shipped with Source SDK Base 2013 MP).
+		//      Kept below HL2MP: its newer UI/scheme files break the HL2MP interface.
+		//   5. Episode Two / Episode One from the user's own Half-Life 2 install (app 220)
+		//   6. Counter-Strike: Source (app 240) for the CS:S weapon models and sounds
 		//
 		// Paths that don't exist on a user's machine are skipped, so the app 220 / 240 lines are safe
 		// to leave in even when those games aren't installed. Type "path" in the console to debug.
@@ -44,16 +44,21 @@
 			default_write_path	|gameinfo_path|.
 			gamebin				|gameinfo_path|bin
 
+			// Classic HL2 (NPC models)
+			game				|appid_243750|hl2/hl2_textures.vpk
+			game				|appid_243750|hl2/hl2_sound_vo_english.vpk
+			game				|appid_243750|hl2/hl2_sound_misc.vpk
+			game				|appid_243750|hl2/hl2_misc.vpk
+
+			// HL2MP
+			game+mod			|appid_243750|hl2mp/hl2mp_english.vpk
+			game+mod			|appid_243750|hl2mp/hl2mp_pak.vpk
+
 			// HL2 + episodes, as shipped with Source SDK Base 2013 Multiplayer
 			game				|appid_243750|hl2_complete/hl2_complete_textures.vpk
 			game				|appid_243750|hl2_complete/hl2_complete_sound_vo_english.vpk
 			game				|appid_243750|hl2_complete/hl2_complete_sound_misc.vpk
 			game				|appid_243750|hl2_complete/hl2_complete_misc.vpk
-
-			game				|appid_243750|hl2/hl2_textures.vpk
-			game				|appid_243750|hl2/hl2_sound_vo_english.vpk
-			game				|appid_243750|hl2/hl2_sound_misc.vpk
-			game				|appid_243750|hl2/hl2_misc.vpk
 
 			// Episode Two / Episode One fallback (Hunter, Zombine, poison headcrab canisters...)
 			game				|appid_220|ep2/ep2_pak.vpk
@@ -62,15 +67,11 @@
 			// Counter-Strike: Source weapons (models, sounds, materials)
 			game				|appid_240|cstrike/cstrike_pak.vpk
 
-			// HL2MP: fallback only (see above)
-			game				|appid_243750|hl2mp/hl2mp_english.vpk
-			game				|appid_243750|hl2mp/hl2mp_pak.vpk
-
 			platform			|appid_243750|platform/platform_misc.vpk
 
-			game				|appid_243750|hl2_complete
 			game				|appid_243750|hl2
 			game				|appid_243750|hl2mp
+			game				|appid_243750|hl2_complete
 			platform			|appid_243750|platform
 
 			game+download	mod_hlsurvival/download
