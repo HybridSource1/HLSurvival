@@ -14,8 +14,6 @@
 
 LINK_ENTITY_TO_CLASS( player, CHLSurvival_Player );
 
-IMPLEMENT_SERVERCLASS_ST( CHLSurvival_Player, DT_HLSurvival_Player )
-END_SEND_TABLE()
 
 // Below this speed a moving player plays a walk instead of a run (HL2 models only;
 // the HL2MP player models have one blended run).

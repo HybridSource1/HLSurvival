@@ -16,6 +16,7 @@
 #include "dlight.h"
 #ifdef HLSURVIVAL
 #include "survival_movement.h"
+#include "survival_viewbob.h"
 #endif
 
 // Don't alias here
@@ -29,10 +30,7 @@
 
 ConVar sv_infinite_aux_power( "sv_infinite_aux_power", "0", FCVAR_CHEAT | FCVAR_REPLICATED );
 
-#ifndef HLSURVIVAL
-// HL Survival links "player" to C_HLSurvival_Player (hlsurvival/c_survival_player.cpp).
 LINK_ENTITY_TO_CLASS( player, C_HL2MP_Player );
-#endif
 
 // specific to the local player
 BEGIN_RECV_TABLE_NOBASE( C_HL2MP_Player, DT_HL2MPLocalPlayerExclusive )
@@ -961,6 +959,14 @@ void C_HL2MP_Player::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNea
 		}
 
 		BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
+
+#ifdef HLSURVIVAL
+	// Footstep-synced bob, landing dip, strafe roll, stair smoothing (visual only).
+	if ( IsLocalPlayer() && !IsObserver() )
+	{
+		SurvivalViewBob_ApplyCamera( this, eyeOrigin, eyeAngles );
+	}
+#endif
 
 		eyeOrigin = origin;
 		

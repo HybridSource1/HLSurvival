@@ -19,7 +19,7 @@ class CHLSurvival_Player : public CHL2MP_Player
 {
 public:
 	DECLARE_CLASS( CHLSurvival_Player, CHL2MP_Player );
-	DECLARE_SERVERCLASS();
+	// No server class of its own: it networks as CHL2MP_Player, so clients use C_HL2MP_Player.
 
 	virtual void	Spawn( void ) OVERRIDE;
 	virtual void	PreThink( void ) OVERRIDE;
