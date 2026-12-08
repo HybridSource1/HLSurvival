@@ -28,7 +28,17 @@ static const SurvivalShopItem_t s_ShopItems[] =
 	{ "weapon_ar2",				"Pulse Rifle (AR2)",		SURVIVAL_SHOP_WEAPON,		W,		1750,	3,		SURVIVAL_GIVE_WEAPON,		"weapon_ar2",			90,								true },
 	{ "weapon_crossbow",		"Crossbow",					SURVIVAL_SHOP_WEAPON,		W,		2000,	5,		SURVIVAL_GIVE_WEAPON,		"weapon_crossbow",		10,								true },
 	{ "weapon_rpg",				"RPG",						SURVIVAL_SHOP_WEAPON,		W,		3000,	8,		SURVIVAL_GIVE_WEAPON,		"weapon_rpg",			3,								true },
-	// CS:S weapons are added here once the Mapbase addon's weapon code is ported (see the outline doc).
+	// CS:S weapons (shared/hlsurvival/css, ported from Blixibon's "CS:S weapons in HL2"; models/sounds from CS:S)
+	{ "weapon_css_deagle",		"Desert Eagle",				SURVIVAL_SHOP_WEAPON,		W,		650,	0,		SURVIVAL_GIVE_WEAPON,		"weapon_css_deagle",	14,								true },
+	{ "weapon_css_mp5navy",		"MP5",						SURVIVAL_SHOP_WEAPON,		W,		900,	0,		SURVIVAL_GIVE_WEAPON,		"weapon_css_mp5navy",	120,							true },
+	{ "weapon_css_ump45",		"UMP-45",					SURVIVAL_SHOP_WEAPON,		W,		1000,	1,		SURVIVAL_GIVE_WEAPON,		"weapon_css_ump45",		75,								true },
+	{ "weapon_css_m3",			"M3 Shotgun",				SURVIVAL_SHOP_WEAPON,		W,		1100,	1,		SURVIVAL_GIVE_WEAPON,		"weapon_css_m3",		24,								true },
+	{ "weapon_css_p90",			"P90",						SURVIVAL_SHOP_WEAPON,		W,		1300,	2,		SURVIVAL_GIVE_WEAPON,		"weapon_css_p90",		150,							true },
+	{ "weapon_css_ak47",		"AK-47",					SURVIVAL_SHOP_WEAPON,		W,		1600,	3,		SURVIVAL_GIVE_WEAPON,		"weapon_css_ak47",		90,								true },
+	{ "weapon_css_m4a1",		"M4A1",						SURVIVAL_SHOP_WEAPON,		W,		1700,	3,		SURVIVAL_GIVE_WEAPON,		"weapon_css_m4a1",		90,								true },
+	{ "weapon_css_xm1014",		"XM1014 Auto Shotgun",		SURVIVAL_SHOP_WEAPON,		W,		1800,	4,		SURVIVAL_GIVE_WEAPON,		"weapon_css_xm1014",	28,								true },
+	{ "weapon_css_awp",			"AWP",						SURVIVAL_SHOP_WEAPON,		W,		2500,	6,		SURVIVAL_GIVE_WEAPON,		"weapon_css_awp",		20,								true },
+	{ "weapon_css_m249",		"M249",						SURVIVAL_SHOP_WEAPON,		W,		3000,	8,		SURVIVAL_GIVE_WEAPON,		"weapon_css_m249",		200,							true },
 
 	// Equipment
 	{ "ammo_refill",			"Ammo Refill",				SURVIVAL_SHOP_EQUIPMENT,	E,		250,	0,		SURVIVAL_GIVE_AMMO_REFILL,	"",						0,								false },

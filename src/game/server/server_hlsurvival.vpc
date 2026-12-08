@@ -15,7 +15,7 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\game\shared\hl2,.\hl2,.\hl2mp,$SRCDIR\game\shared\hl2mp,.\episodic,.\hlsurvival,$SRCDIR\game\shared\hlsurvival"
+		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\game\shared\hl2,.\hl2,.\hl2mp,$SRCDIR\game\shared\hl2mp,.\episodic,.\hlsurvival,$SRCDIR\game\shared\hlsurvival,$SRCDIR\game\shared\hlsurvival\css"
 		$PreprocessorDefinitions		"$BASE;HL2MP;HL2_DLL;NEXT_BOT;HLSURVIVAL"
 	}
 }
@@ -317,6 +317,15 @@ $Project "Server (HL Survival)"
 		{
 			$File	"hlsurvival\survival_player.cpp"
 			$File	"hlsurvival\survival_player.h"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_base.cpp"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_base.h"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_base_activitylists.cpp"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_misc.cpp"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_pistols.cpp"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_rifles.cpp"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_shotguns.cpp"
+			$File	"$SRCDIR\game\shared\hlsurvival\css\weapon_css_smgs.cpp"
+			$File	"hlsurvival\survival_css_items.cpp"
 			$File	"hlsurvival\survival_ai_util.cpp"
 			$File	"hlsurvival\survival_ai_util.h"
 			$File	"$SRCDIR\game\shared\hlsurvival\hlsurvival_gamerules.cpp"

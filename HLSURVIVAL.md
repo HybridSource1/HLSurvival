@@ -83,3 +83,12 @@ Commands: `survival_ready` (F3), `survival_vote restart|nextmap`, `survival_stat
 - Player models use HL2MP's rebel models; the 4 named characters are content work.
 - Map-placed hostile NPCs count as wave enemies.
 - Rebels bought from the air-support armory fight where they spawn and don't follow anyone.
+
+## CS:S weapons
+
+`src/game/shared/hlsurvival/css/` is Blixibon's "CS:S weapons in HL2" weapon code (github.com/Blixibon/source-sdk-2013, branch `misc/css-weapons-in-hl2`), moved onto HL2MP's predicted weapon bases (`CBaseHL2MPCombatWeapon` / `CHL2MPMachineGun`). All 24 `weapon_css_*` entities work, plus `item_css_ammo_*` pickups (`server/hlsurvival/survival_css_items.cpp`, using HL2 ammo box models). Ten are in the shop.
+
+- Content: CS:S's own `v_`/`w_` models, materials and sounds, from the user's CS:S install (gameinfo mounts app 240). Viewmodels are flipped to right-handed (`cl_righthand`, enabled for HL Survival in `c_baseviewmodel.cpp`).
+- Scripts: `scripts/weapon_css_*.txt` (HUD icons switched to HL2's icon font), `scripts/game_sounds_weapons_css.txt` (loaded with `AddSoundOverrides` by the game rules), strings in `resource/mod_hlsurvival_english.txt`, Hammer entities in `css_weapons_in_hl2.fgd`.
+- New ammo types 357SIG, 45ACP, 556mm, 762mm (HL2MP ammo table, `#ifdef HLSURVIVAL`). Player damage for the shared HL2 types comes from `CHLSurvivalRules::GetAmmoDamage`.
+- Not done: NPCs holding CS:S guns don't fire (CS:S world models have no NPC fire events), and the original's custom ammo box / weapon models aren't compiled.

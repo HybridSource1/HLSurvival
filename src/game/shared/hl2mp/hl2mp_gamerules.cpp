@@ -970,6 +970,13 @@ CAmmoDef *GetAmmoDef()
 #ifdef HLSURVIVAL
 		// NPC-only ammo that HL2's enemies fire (gunship cannon, strider minigun, helicopter).
 		// Values match HL2. Appended so HL2MP's ammo indices don't change.
+		// CS:S weapons (weapon_css_*): their own cartridges, tuned to HL2's scale.
+		//                    name       damage      tracer                plr  npc  carry  impulse
+		def.AddAmmoType("357SIG",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 20,  15,  52,   BULLET_IMPULSE(125, 1350), 0 );
+		def.AddAmmoType("45ACP",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 7,   4,   150,  BULLET_IMPULSE(230, 900), 0 );
+		def.AddAmmoType("556mm",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 8,   3,   180,  BULLET_IMPULSE(62, 3100), 0 );
+		def.AddAmmoType("762mm",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 11,  5,   120,  BULLET_IMPULSE(150, 2800), 0 );
+
 		def.AddAmmoType("CombineCannon",		DMG_BULLET,				TRACER_LINE,			3,			40,			0,			1.5 * 750 * 12,				0 );
 		def.AddAmmoType("StriderMinigun",		DMG_BULLET,				TRACER_LINE,			5,			15,			15,			1.0 * 750 * 12,				AMMO_FORCE_DROP_IF_CARRIED );
 		def.AddAmmoType("StriderMinigunDirect",	DMG_BULLET,				TRACER_LINE,			2,			2,			15,			1.0 * 750 * 12,				AMMO_FORCE_DROP_IF_CARRIED );

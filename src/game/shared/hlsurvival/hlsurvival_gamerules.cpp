@@ -22,6 +22,9 @@
 #include "precache_register.h"
 #endif
 
+#include "SoundEmitterSystem/isoundemittersystembase.h"
+extern ISoundEmitterSystemBase *soundemitterbase;
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -37,6 +40,9 @@ ConVar sv_survival_friendly_fire( "sv_survival_friendly_fire", "0", FCVAR_NOTIFY
 //-----------------------------------------------------------------------------
 CHLSurvivalRules::CHLSurvivalRules()
 {
+	// CS:S weapon sounds (weapon_css_*). Loaded on both client and server.
+	soundemitterbase->AddSoundOverrides( "scripts/game_sounds_weapons_css.txt", true );
+
 #ifndef CLIENT_DLL
 	// Build stamp, so a console log shows which server.dll is running.
 	Msg( "HL Survival server build %s %s\n", __DATE__, __TIME__ );
@@ -203,12 +209,33 @@ void CHLSurvivalRules::GoToIntermission( void )
 float CHLSurvivalRules::GetAmmoDamage( CBaseEntity *pAttacker, CBaseEntity *pVictim, int nAmmoType )
 {
 	float flDamage = BaseClass::GetAmmoDamage( pAttacker, pVictim, nAmmoType );
-	if ( flDamage > 0.0f || !pAttacker || pAttacker->IsPlayer() )
+	if ( flDamage > 0.0f || !pAttacker )
 		return flDamage;
 
 	Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( nAmmoType );
 	if ( !pAmmo || !pAmmo->pName )
 		return flDamage;
+
+	if ( pAttacker->IsPlayer() )
+	{
+		// HL2MP's own guns pass their script damage, but the CS:S weapons rely on the
+		// ammo table, where HL2MP's player damage is 0. Use HL2's player values.
+		struct PlayerDamage_t { const char *pszAmmo; float flDamage; };
+		static const PlayerDamage_t s_PlayerDamage[] =
+		{
+			{ "Pistol",		8.0f },
+			{ "SMG1",		5.0f },
+			{ "AR2",		8.0f },
+			{ "Buckshot",	8.0f },
+			{ "357",		40.0f },
+		};
+		for ( int i = 0; i < ARRAYSIZE( s_PlayerDamage ); i++ )
+		{
+			if ( !Q_stricmp( pAmmo->pName, s_PlayerDamage[i].pszAmmo ) )
+				return s_PlayerDamage[i].flDamage;
+		}
+		return flDamage;
+	}
 
 	struct NPCDamage_t { const char *pszAmmo; const char *pszCvar; float flDefault; };
 	static const NPCDamage_t s_NPCDamage[] =
