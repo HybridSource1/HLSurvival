@@ -31,6 +31,7 @@ extern ISoundEmitterSystemBase *soundemitterbase;
 REGISTER_GAMERULES_CLASS( CHLSurvivalRules );
 
 #ifndef CLIENT_DLL
+ConVar sv_survival_primary_limit( "sv_survival_primary_limit", "0", FCVAR_NOTIFY | FCVAR_REPLICATED, "Max primary weapons a player can carry (0 = no limit, like HL2)." );
 ConVar sv_survival_friendly_fire( "sv_survival_friendly_fire", "0", FCVAR_NOTIFY | FCVAR_REPLICATED,
 	"Whether players can damage each other (their own explosives still hurt them)." );
 #endif
@@ -488,7 +489,8 @@ bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapo
 #ifdef GAME_DLL
 	bCheatGive = g_bSurvivalCheatGive;
 #endif
-	if ( !bCheatGive && SurvivalShop_IsPrimaryWeapon( pWeapon->GetClassname() ) && !pPlayer->Weapon_OwnsThisType( pWeapon->GetClassname() ) )
+	int iLimit = sv_survival_primary_limit.GetInt();
+	if ( iLimit > 0 && !bCheatGive && SurvivalShop_IsPrimaryWeapon( pWeapon->GetClassname() ) && !pPlayer->Weapon_OwnsThisType( pWeapon->GetClassname() ) )
 	{
 		int iPrimaries = 0;
 		for ( int i = 0; i < pPlayer->WeaponCount(); i++ )
@@ -498,14 +500,14 @@ bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapo
 				iPrimaries++;
 		}
 
-		if ( iPrimaries >= 2 )
+		if ( iPrimaries >= iLimit )
 		{
 #ifdef GAME_DLL
 			static float s_flLastHint = 0.0f;
 			if ( gpGlobals->curtime - s_flLastHint > 2.0f )
 			{
 				s_flLastHint = gpGlobals->curtime;
-				ClientPrint( pPlayer, HUD_PRINTCENTER, "You can only carry two primary weapons" );
+				ClientPrint( pPlayer, HUD_PRINTCENTER, UTIL_VarArgs( "You can only carry %d primary weapons", iLimit ) );
 			}
 #endif
 			return false;

@@ -214,8 +214,14 @@ bool CHLSurvivalRules::TryBuy( CHL2MP_Player *pPlayer, const char *pszItemId )
 	return true;
 }
 
+extern ConVar sv_survival_primary_limit;
+
 void CHLSurvivalRules::EnforcePrimarySlots( CHL2MP_Player *pPlayer, const char *pszNewWeapon )
 {
+	int iLimit = sv_survival_primary_limit.GetInt();
+	if ( iLimit <= 0 )
+		return;	// HL2-style: carry everything
+
 	if ( !SurvivalShop_IsPrimaryWeapon( pszNewWeapon ) || pPlayer->Weapon_OwnsThisType( pszNewWeapon ) )
 		return;
 
@@ -228,7 +234,7 @@ void CHLSurvivalRules::EnforcePrimarySlots( CHL2MP_Player *pPlayer, const char *
 			pPrimaries[iPrimaries++] = pWeapon;
 	}
 
-	if ( iPrimaries < 2 )
+	if ( iPrimaries < iLimit )
 		return;
 
 	// Replace the weapon in hand if it's a primary, otherwise the first one.
