@@ -1,21 +1,22 @@
 "GameMenu"
 {
+	// Pause menu (in game)
 	"1"
 	{
-		"label" "#GameUI_GameMenu_ResumeGame"
+		"label" "RESUME"
 		"command" "ResumeGame"
 		"OnlyInGame" "1"
 	}
 	"2"
 	{
-		"label" "#GameUI_GameMenu_Disconnect"
-		"command" "Disconnect"
+		"label" "PLAYERS"
+		"command" "OpenPlayerListDialog"
 		"OnlyInGame" "1"
 	}
 	"3"
 	{
-		"label" "#GameUI_GameMenu_PlayerList"
-		"command" "OpenPlayerListDialog"
+		"label" "DISCONNECT"
+		"command" "Disconnect"
 		"OnlyInGame" "1"
 	}
 	"4"
@@ -24,24 +25,25 @@
 		"command" ""
 		"OnlyInGame" "1"
 	}
+	// Main menu (also listed while paused)
 	"5"
 	{
-		"label" "#GameUI_GameMenu_FindServers"
-		"command" "OpenServerBrowser"
+		"label" "PLAY SURVIVAL"
+		"command" "OpenCreateMultiplayerGameDialog"
 	}
 	"6"
 	{
-		"label" "#GameUI_GameMenu_CreateServer"
-		"command" "OpenCreateMultiplayerGameDialog"
+		"label" "FIND A GAME"
+		"command" "OpenServerBrowser"
 	}
 	"7"
 	{
-		"label" "#GameUI_GameMenu_Options"
+		"label" "OPTIONS"
 		"command" "OpenOptionsDialog"
 	}
 	"8"
 	{
-		"label" "#GameUI_GameMenu_Quit"
+		"label" "QUIT"
 		"command" "Quit"
 	}
 }

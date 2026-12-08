@@ -20,6 +20,10 @@
 #include "ienginevgui.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
+#ifdef HLSURVIVAL
+#include "survival_textwindow.h"
+#endif
+
 #include "tier0/memdbgon.h"
 //-----------------------------------------------------------------------------
 // Globals
@@ -78,7 +82,11 @@ IViewPortPanel* CHudViewport::CreatePanelByName( const char *szPanelName )
 	}
 	else if ( Q_strcmp(PANEL_INFO, szPanelName) == 0 )
 	{
+#ifdef HLSURVIVAL
+		newpanel = new CSurvivalTextWindow( this );
+#else
 		newpanel = new CHL2MPTextWindow( this );
+#endif
 		return newpanel;
 	}
 	else if ( Q_strcmp(PANEL_SPECGUI, szPanelName) == 0 )

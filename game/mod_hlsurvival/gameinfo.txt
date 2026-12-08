@@ -1,8 +1,9 @@
 "GameInfo"
 {
 	game	"HL Survival"
-	title	"HALF-LIFE"
-	title2	"survival"
+	title	""
+	title2	""
+	gamelogo	1	// logo comes from resource/GameLogo.res
 	type multiplayer_only
 	nomodels 0
 	nohimodel 1
