@@ -34,6 +34,8 @@ public:
 	virtual void	GiveDefaultItems( void ) OVERRIDE;
 	virtual void	SetPlayerModel( void ) OVERRIDE;
 	virtual void	PickDefaultSpawnTeam( void ) OVERRIDE;
+	virtual bool	ClientCommand( const CCommand &args ) OVERRIDE;
+	void			DropActiveWeapon( void );
 
 private:
 	// Picks a sequence for an HL2MP player activity. Uses the HL2MP player

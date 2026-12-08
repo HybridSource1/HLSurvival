@@ -339,3 +339,42 @@ void CHLSurvival_Player::SetAnimation( PLAYER_ANIM playerAnim )
 	ResetSequence( iSequence );
 	SetCycle( 0 );
 }
+
+//-----------------------------------------------------------------------------
+// Dropping weapons ("drop", also sent by the dropprimary bind on G)
+//-----------------------------------------------------------------------------
+bool CHLSurvival_Player::ClientCommand( const CCommand &args )
+{
+	if ( FStrEq( args[0], "drop" ) )
+	{
+		DropActiveWeapon();
+		return true;
+	}
+
+	return BaseClass::ClientCommand( args );
+}
+
+void CHLSurvival_Player::DropActiveWeapon( void )
+{
+	if ( !IsAlive() || IsObserver() )
+		return;
+
+	if ( HLSurvivalRules() && HLSurvivalRules()->IsPlayerDowned( this ) )
+		return;
+
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( !pWeapon || !pWeapon->CanHolster() )
+		return;
+
+	// Keep the melee weapon and the gravity gun.
+	const char *pszClass = pWeapon->GetClassname();
+	if ( FStrEq( pszClass, "weapon_crowbar" ) || FStrEq( pszClass, "weapon_stunstick" ) || FStrEq( pszClass, "weapon_physcannon" ) )
+		return;
+
+	Vector vecForward;
+	EyeVectors( &vecForward );
+	Vector vecThrow = vecForward * 250.0f + Vector( 0, 0, 120.0f ) + GetAbsVelocity();
+
+	Weapon_Drop( pWeapon, NULL, &vecThrow );
+	SwitchToNextBestWeapon( NULL );
+}

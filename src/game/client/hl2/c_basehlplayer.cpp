@@ -66,7 +66,11 @@ void CC_DropPrimary( void )
 	if ( pPlayer == NULL )
 		return;
 
+#ifdef HLSURVIVAL
+	engine->ClientCmd( "drop" );
+#else
 	pPlayer->Weapon_DropPrimary();
+#endif
 }
 
 static ConCommand dropprimary("dropprimary", CC_DropPrimary, "dropprimary: Drops the primary weapon of the player.");
