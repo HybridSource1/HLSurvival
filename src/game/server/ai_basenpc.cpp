@@ -111,6 +111,10 @@ extern ConVar sk_healthkit;
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
+#ifdef HLSURVIVAL
+#include "weapon_hl2mpbase.h"
+#endif
+
 #include "tier0/memdbgon.h"
 
 #ifdef __clang__
@@ -3035,6 +3039,12 @@ void CAI_BaseNPC::RunAnimation( void )
 	}
 
 	DispatchAnimEvents( this );
+
+#ifdef HLSURVIVAL
+	CWeaponHL2MPBase *pSurvivalWeapon = dynamic_cast<CWeaponHL2MPBase *>( GetActiveWeapon() );
+	if ( pSurvivalWeapon )
+		pSurvivalWeapon->SurvivalNPCFallbackFire( this );
+#endif
 }
 
 //-----------------------------------------------------------------------------

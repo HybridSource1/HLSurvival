@@ -407,8 +407,42 @@ void CWeaponHL2MPBase::Operator_ForceNPCFire( CBaseCombatCharacter *pOperator, b
 	FireNPCPrimaryAttack( pOperator, true );
 }
 
+void CWeaponHL2MPBase::SurvivalNPCFallbackFire( CAI_BaseNPC *pNPC )
+{
+	if ( !pNPC || !IsNPCRangedWeapon() || !pNPC->GetEnemy() )
+		return;
+
+	// The animation's own fire events worked recently: leave it alone.
+	if ( gpGlobals->curtime - m_flSurvivalLastEventShot < 3.0f )
+		return;
+
+	bool bAttacking = ( pNPC->GetActivity() == ACT_RANGE_ATTACK1 ) ||
+		pNPC->IsPlayingGesture( ACT_GESTURE_RANGE_ATTACK1 ) ||
+		pNPC->IsPlayingGesture( pNPC->Weapon_TranslateActivity( ACT_GESTURE_RANGE_ATTACK1 ) );
+	if ( !bAttacking )
+		return;
+
+	float flRate = MAX( GetFireRate(), 0.08f );
+	if ( gpGlobals->curtime - m_flSurvivalLastFallbackShot < flRate * 1.25f )
+		return;
+	m_flSurvivalLastFallbackShot = gpGlobals->curtime;
+
+	if ( !m_bSurvivalFallbackWarned )
+	{
+		m_bSurvivalFallbackWarned = true;
+		CStudioHdr *pHdr = pNPC->GetModelPtr();
+		int nEvents = ( pHdr && pNPC->GetSequence() >= 0 && pNPC->GetSequence() < pHdr->GetNumSeq() ) ? pHdr->pSeqdesc( pNPC->GetSequence() ).numevents : -1;
+		Warning( "[Survival] %s (%s) got no fire event from sequence '%s' (%d events, model %s); using fallback fire.\n",
+			pNPC->GetClassname(), GetClassname(), pNPC->GetSequenceName( pNPC->GetSequence() ), nEvents, STRING( pNPC->GetModelName() ) );
+	}
+
+	m_iClip1++;
+	FireNPCPrimaryAttack( pNPC, false );
+}
+
 void CWeaponHL2MPBase::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
+	m_flSurvivalLastEventShot = gpGlobals->curtime;
 	if ( sv_survival_debug_npcfire.GetBool() )
 	{
 		Msg( "[NPCFire] %s event %d (type %d, options '%s') on %s, ranged %d\n",

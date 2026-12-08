@@ -88,6 +88,12 @@ public:
 	virtual bool	IsNPCRangedWeapon( void ) const { return false; }
 	virtual int		GetNPCBulletsPerShot( void ) { return 1; }
 	virtual Vector	GetNPCBulletSpread( void ) { return VECTOR_CONE_PRECALCULATED; }
+
+	// Fallback when the NPC's attack animation never delivers a server fire event.
+	void			SurvivalNPCFallbackFire( class CAI_BaseNPC *pNPC );
+	float			m_flSurvivalLastEventShot = -100.0f;
+	float			m_flSurvivalLastFallbackShot = -100.0f;
+	bool			m_bSurvivalFallbackWarned = false;
 #endif
 
 	float		m_flPrevAnimTime;
