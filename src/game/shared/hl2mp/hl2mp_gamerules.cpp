@@ -1082,8 +1082,18 @@ void CHL2MPRules::OnNavMeshLoad( void )
 }
 #endif
 
+extern CBaseEntity *g_pLastSpawn;
+extern CBaseEntity *g_pLastCombineSpawn;
+extern CBaseEntity *g_pLastRebelSpawn;
+
 void CHL2MPRules::CleanUpMap()
 {
+	// The spawn point search remembers the last spot as a raw pointer. Map-placed
+	// spawn points (info_player_start etc.) are deleted below, so forget them.
+	g_pLastSpawn = NULL;
+	g_pLastCombineSpawn = NULL;
+	g_pLastRebelSpawn = NULL;
+
 	// Recreate all the map entities from the map data (preserving their indices),
 	// then remove everything else except the players.
 
