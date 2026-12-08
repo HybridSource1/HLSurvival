@@ -116,6 +116,9 @@ private:
 	bool	HasSkyAbove( const Vector &vecPos, QAngle *pFlightAngles );
 
 	int		CountAliveEnemies( int *pHeavyCount = NULL );
+	// Hostile NPC that belongs to the waves (not one the map placed before the match).
+	bool	IsWaveEnemy( CAI_BaseNPC *pNPC ) const;
+	void	SnapshotMapEnemies();
 	void	UpdateIdleEnemies();
 	void	CleanupStragglers();
 
@@ -130,6 +133,12 @@ private:
 	CHLSurvivalRules	*m_pRules;
 
 	CUtlVector<const SurvivalRosterEntry_t *> m_SpawnQueue;
+
+	// Hostiles the map itself placed: they don't count toward (or block) waves.
+	CUtlVector<EHANDLE>	m_MapEnemies;
+	// When each wave enemy was last near or visible to a player (lost-enemy cleanup).
+	struct TrackedEnemy_t { EHANDLE hNPC; float flLastSeen; };
+	CUtlVector<TrackedEnemy_t> m_Tracked;
 	int		m_iWaveTheme;
 	float	m_flNextSpawnTime;
 	float	m_flNextIdleCheckTime;

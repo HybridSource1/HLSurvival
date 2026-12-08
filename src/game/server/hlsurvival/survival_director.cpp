@@ -54,6 +54,8 @@ ConVar sv_survival_spawn_interval_min( "sv_survival_spawn_interval_min", "0.6", 
 ConVar sv_survival_spawn_min_dist( "sv_survival_spawn_min_dist", "512", FCVAR_NOTIFY, "Enemies never spawn closer than this to a player." );
 ConVar sv_survival_spawn_max_dist( "sv_survival_spawn_max_dist", "3000", FCVAR_NOTIFY, "Spawn points farther than this from every player are used only as a fallback." );
 ConVar sv_survival_heavy_per_waves( "sv_survival_heavy_per_waves", "8", FCVAR_NOTIFY, "One extra heavy unit (hunter/gunship/strider) allowed alive per N waves." );
+ConVar sv_survival_lost_time( "sv_survival_lost_time", "40", FCVAR_NOTIFY, "Wave enemies that no player has been near or seen for this long are removed (stuck, fell out of the map, wandered off)." );
+ConVar sv_survival_lost_dist( "sv_survival_lost_dist", "1500", FCVAR_NOTIFY, "An enemy within this distance of a player counts as found." );
 ConVar sv_survival_straggler_time( "sv_survival_straggler_time", "90", FCVAR_NOTIFY, "If only a few enemies are left for this long and none can be found, they are removed so the wave can end." );
 ConVar sv_survival_debug( "sv_survival_debug", "0", FCVAR_CHEAT, "Print director decisions to the console." );
 ConVar sv_survival_canisters( "sv_survival_canisters", "1", FCVAR_NOTIFY, "Deliver headcrabs by canister (1) or spawn them on the ground (0)." );
@@ -314,9 +316,42 @@ void CSurvivalDirector::Think()
 	}
 }
 
+void CSurvivalDirector::SnapshotMapEnemies()
+{
+	m_MapEnemies.RemoveAll();
+	m_Tracked.RemoveAll();
+
+	CAI_BaseNPC **ppAIs = g_AI_Manager.AccessAIs();
+	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+	{
+		CAI_BaseNPC *pNPC = ppAIs[i];
+		if ( pNPC && pNPC->GetDefaultRelationshipDisposition( CLASS_PLAYER ) == D_HT )
+		{
+			m_MapEnemies.AddToTail( pNPC );
+		}
+	}
+
+	if ( sv_survival_debug.GetBool() )
+		Msg( "[Survival] %d map-placed hostiles ignored by the wave counter\n", m_MapEnemies.Count() );
+}
+
+bool CSurvivalDirector::IsWaveEnemy( CAI_BaseNPC *pNPC ) const
+{
+	if ( !Survival_IsHostileNPC( pNPC ) )
+		return false;
+
+	for ( int i = 0; i < m_MapEnemies.Count(); i++ )
+	{
+		if ( m_MapEnemies[i].Get() == pNPC )
+			return false;
+	}
+	return true;
+}
+
 void CSurvivalDirector::StartMatch()
 {
 	m_bMatchStarted = true;
+	SnapshotMapEnemies();
 	SurvivalEntities_FireMatchStart();
 
 	// The waiting countdown served as the first buy phase.
@@ -730,7 +765,11 @@ bool CSurvivalDirector::SpawnQueuedEntry( const SurvivalRosterEntry_t *pEntry )
 	CSurvivalSpawnPoint *pPoint = NULL;
 
 	if ( !FindSpawnPosition( pEntry->iFlags, &vecPos, &angles, &pPoint ) )
+	{
+		if ( sv_survival_debug.GetBool() )
+			Msg( "[Survival] no spawn position for %s yet (try %d)\n", pEntry->pszName, m_iSpawnFailures + 1 );
 		return false;
+	}
 
 	if ( ( pEntry->iFlags & ROSTER_CANISTER ) && sv_survival_canisters.GetBool() )
 	{
@@ -1055,7 +1094,7 @@ int CSurvivalDirector::CountAliveEnemies( int *pHeavyCount )
 	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 	{
 		CAI_BaseNPC *pNPC = ppAIs[i];
-		if ( !Survival_IsHostileNPC( pNPC ) )
+		if ( !IsWaveEnemy( pNPC ) )
 			continue;
 
 		// Things that only exist as part of another enemy (bullseyes, etc.) are CLASS_NONE and filtered above.
@@ -1096,7 +1135,7 @@ void CSurvivalDirector::UpdateIdleEnemies()
 	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 	{
 		CAI_BaseNPC *pNPC = ppAIs[i];
-		if ( Survival_IsHostileNPC( pNPC ) && !pNPC->GetEnemy() )
+		if ( IsWaveEnemy( pNPC ) && !pNPC->GetEnemy() )
 		{
 			Survival_AlertToPlayers( pNPC );
 		}
@@ -1105,6 +1144,61 @@ void CSurvivalDirector::UpdateIdleEnemies()
 
 void CSurvivalDirector::CleanupStragglers()
 {
+	// 1. Lost enemies: any wave enemy no player has been near or seen for a while
+	//    (stuck in geometry, fell out of the map, spawned somewhere unreachable).
+	float flLostTime = sv_survival_lost_time.GetFloat();
+	float flLostDistSqr = Square( sv_survival_lost_dist.GetFloat() );
+
+	for ( int i = m_Tracked.Count() - 1; i >= 0; i-- )
+	{
+		if ( !m_Tracked[i].hNPC.Get() )
+			m_Tracked.Remove( i );
+	}
+
+	CAI_BaseNPC **ppAIs = g_AI_Manager.AccessAIs();
+	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+	{
+		CAI_BaseNPC *pNPC = ppAIs[i];
+		if ( !IsWaveEnemy( pNPC ) )
+			continue;
+
+		int iTracked = -1;
+		for ( int t = 0; t < m_Tracked.Count(); t++ )
+		{
+			if ( m_Tracked[t].hNPC.Get() == pNPC )
+			{
+				iTracked = t;
+				break;
+			}
+		}
+		if ( iTracked < 0 )
+		{
+			TrackedEnemy_t entry;
+			entry.hNPC = pNPC;
+			entry.flLastSeen = gpGlobals->curtime;
+			iTracked = m_Tracked.AddToTail( entry );
+		}
+
+		CBasePlayer *pNearest = UTIL_GetNearestPlayer( pNPC->GetAbsOrigin() );
+		bool bFound = ( pNearest && ( pNearest->GetAbsOrigin() - pNPC->GetAbsOrigin() ).LengthSqr() < flLostDistSqr ) ||
+			UTIL_IsPositionVisibleToAnyPlayer( pNPC->WorldSpaceCenter(), false, 0.0f );
+		if ( bFound )
+		{
+			m_Tracked[iTracked].flLastSeen = gpGlobals->curtime;
+			continue;
+		}
+
+		if ( flLostTime > 0.0f && gpGlobals->curtime - m_Tracked[iTracked].flLastSeen > flLostTime )
+		{
+			if ( sv_survival_debug.GetBool() )
+				Msg( "[Survival] removing lost %s at %.0f %.0f %.0f (no player near it for %.0fs)\n", pNPC->GetClassname(),
+					pNPC->GetAbsOrigin().x, pNPC->GetAbsOrigin().y, pNPC->GetAbsOrigin().z, flLostTime );
+			UTIL_Remove( pNPC );
+			m_Tracked.Remove( iTracked );
+		}
+	}
+
+	// 2. Stragglers: the last few enemies, out of sight for a long time, so the wave can end.
 	if ( m_SpawnQueue.Count() > 0 )
 	{
 		m_flLowEnemiesSince = 0.0f;
@@ -1127,12 +1221,10 @@ void CSurvivalDirector::CleanupStragglers()
 	if ( gpGlobals->curtime - m_flLowEnemiesSince < sv_survival_straggler_time.GetFloat() )
 		return;
 
-	// Remove last enemies that are stuck somewhere nobody can see them, so the wave can end.
-	CAI_BaseNPC **ppAIs = g_AI_Manager.AccessAIs();
 	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 	{
 		CAI_BaseNPC *pNPC = ppAIs[i];
-		if ( !Survival_IsHostileNPC( pNPC ) )
+		if ( !IsWaveEnemy( pNPC ) )
 			continue;
 
 		if ( UTIL_IsPositionVisibleToAnyPlayer( pNPC->WorldSpaceCenter(), false, 0.0f ) )
