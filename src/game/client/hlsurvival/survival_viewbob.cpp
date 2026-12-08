@@ -26,16 +26,16 @@ ConVar cl_survival_roll( "cl_survival_roll", "1", FCVAR_ARCHIVE, "Camera roll wh
 ConVar cl_survival_landing( "cl_survival_landing", "1", FCVAR_ARCHIVE, "Camera dip and kick when landing." );
 
 // Tuning (development)
-ConVar cl_survival_bob_walk_height( "cl_survival_bob_walk_height", "0.9", FCVAR_CHEAT, "Vertical camera bob at walk/run speed, in units." );
-ConVar cl_survival_bob_walk_side( "cl_survival_bob_walk_side", "0.35", FCVAR_CHEAT, "Side-to-side camera sway at walk/run speed, in units." );
-ConVar cl_survival_bob_sprint_height( "cl_survival_bob_sprint_height", "1.6", FCVAR_CHEAT, "Vertical camera bob while sprinting." );
-ConVar cl_survival_bob_sprint_side( "cl_survival_bob_sprint_side", "0.7", FCVAR_CHEAT, "Side-to-side sway while sprinting." );
-ConVar cl_survival_bob_sprint_pitch( "cl_survival_bob_sprint_pitch", "0.6", FCVAR_CHEAT, "Pitch nod per step while sprinting, in degrees." );
+ConVar cl_survival_bob_walk_height( "cl_survival_bob_walk_height", "0.25", FCVAR_CHEAT, "Vertical camera bob at walk/run speed, in units." );
+ConVar cl_survival_bob_walk_side( "cl_survival_bob_walk_side", "0.0", FCVAR_CHEAT, "Side-to-side camera sway at walk/run speed, in units." );
+ConVar cl_survival_bob_sprint_height( "cl_survival_bob_sprint_height", "0.5", FCVAR_CHEAT, "Vertical camera bob while sprinting." );
+ConVar cl_survival_bob_sprint_side( "cl_survival_bob_sprint_side", "0.1", FCVAR_CHEAT, "Side-to-side sway while sprinting." );
+ConVar cl_survival_bob_sprint_pitch( "cl_survival_bob_sprint_pitch", "0.15", FCVAR_CHEAT, "Pitch nod per step while sprinting, in degrees." );
 ConVar cl_survival_bob_ease( "cl_survival_bob_ease", "6.0", FCVAR_CHEAT, "How fast the bob eases in and out when starting/stopping (per second)." );
 ConVar cl_survival_bob_phase_lock( "cl_survival_bob_phase_lock", "10.0", FCVAR_CHEAT, "How hard footsteps pull the bob phase into sync (per second)." );
-ConVar cl_survival_roll_angle( "cl_survival_roll_angle", "1.2", FCVAR_CHEAT, "Max camera roll when strafing, in degrees." );
-ConVar cl_survival_landing_dip( "cl_survival_landing_dip", "7.0", FCVAR_CHEAT, "Max camera drop on a hard landing, in units." );
-ConVar cl_survival_landing_kick( "cl_survival_landing_kick", "2.5", FCVAR_CHEAT, "Max pitch kick on a hard landing, in degrees." );
+ConVar cl_survival_roll_angle( "cl_survival_roll_angle", "0.5", FCVAR_CHEAT, "Max camera roll when strafing, in degrees." );
+ConVar cl_survival_landing_dip( "cl_survival_landing_dip", "3.5", FCVAR_CHEAT, "Max camera drop on a hard landing, in units." );
+ConVar cl_survival_landing_kick( "cl_survival_landing_kick", "1.2", FCVAR_CHEAT, "Max pitch kick on a hard landing, in degrees." );
 ConVar cl_survival_landing_stumble_speed( "cl_survival_landing_stumble_speed", "450", FCVAR_CHEAT, "Fall speed above which a landing causes a short stumble." );
 ConVar cl_survival_stair_smooth( "cl_survival_stair_smooth", "14.0", FCVAR_CHEAT, "Stair/step camera smoothing rate (0 = off)." );
 ConVar cl_survival_vm_sway( "cl_survival_vm_sway", "1.0", FCVAR_CHEAT, "Weapon sway/lag when turning." );
@@ -190,7 +190,7 @@ static void UpdateViewState( C_BasePlayer *pPlayer, const QAngle &eyeAngles )
 
 	// |sin| is 0 at each footfall and 1 mid-stride; sin alternates sign per step.
 	float flSin = sinf( s_View.flPhase );
-	s_View.flVertical = fabsf( flSin ) * 2.0f - 1.0f;
+	s_View.flVertical = -cosf( 2.0f * s_View.flPhase );	// smooth: -1 at footfall, 1 mid-stride
 	s_View.flSide = flSin;
 
 	// --- Landing ---
@@ -283,7 +283,7 @@ void SurvivalViewBob_ApplyCamera( C_BasePlayer *pPlayer, Vector &eyeOrigin, QAng
 
 		if ( s_View.flStumble > 0.01f && cl_survival_roll.GetBool() )
 		{
-			eyeAngles[ROLL] += sinf( s_View.flStumbleTime * 14.0f ) * 3.0f * s_View.flStumble;
+			eyeAngles[ROLL] += sinf( s_View.flStumbleTime * 14.0f ) * 1.5f * s_View.flStumble;
 		}
 	}
 
@@ -328,13 +328,13 @@ void SurvivalViewBob_ApplyViewModel( C_BasePlayer *pPlayer, Vector &origin, QAng
 	float flSprint = s_View.flSprintBlend;
 
 	// Same rhythm as the camera: down on each footfall, across on alternate steps.
-	float flVert = s_View.flVertical * Lerp( flSprint, 0.35f, 0.8f ) * flBob;
-	float flSide = s_View.flSide * Lerp( flSprint, 0.45f, 1.0f ) * flBob;
+	float flVert = s_View.flVertical * Lerp( flSprint, 0.18f, 0.45f ) * flBob;
+	float flSide = s_View.flSide * Lerp( flSprint, 0.3f, 0.65f ) * flBob;
 
 	origin += vecUp * flVert;
 	origin += vecRight * flSide;
-	angles[ROLL] += s_View.flSide * Lerp( flSprint, 0.8f, 2.0f ) * flBob;
-	angles[PITCH] -= s_View.flVertical * Lerp( flSprint, 0.4f, 1.2f ) * flBob;
+	angles[ROLL] += s_View.flSide * Lerp( flSprint, 0.3f, 0.8f ) * flBob;
+	angles[PITCH] -= s_View.flVertical * Lerp( flSprint, 0.15f, 0.5f ) * flBob;
 
 	// Inertia: the weapon lags behind fast turns.
 	float flSway = cl_survival_vm_sway.GetFloat();
@@ -343,14 +343,14 @@ void SurvivalViewBob_ApplyViewModel( C_BasePlayer *pPlayer, Vector &origin, QAng
 	origin -= vecRight * flYawLag * 0.6f;
 	origin += vecUp * flPitchLag * 0.4f;
 	angles[YAW] += flYawLag;
-	angles[ROLL] -= flYawLag * 0.8f;
+	angles[ROLL] -= flYawLag * 0.4f;
 	angles[PITCH] -= flPitchLag;
 
 	// Landing: the weapon dips with the camera, a little more.
 	if ( cl_survival_landing.GetBool() )
 	{
 		origin += vecUp * ( s_View.flLandOffset * 0.25f );
-		angles[PITCH] -= s_View.flLandKick * 0.6f;
+		angles[PITCH] -= s_View.flLandKick * 0.4f;
 	}
 
 	// Pull the weapon down and in while sprinting.
