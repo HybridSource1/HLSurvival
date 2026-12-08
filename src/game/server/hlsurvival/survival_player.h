@@ -24,6 +24,7 @@ public:
 	virtual void	Spawn( void ) OVERRIDE;
 	virtual void	PreThink( void ) OVERRIDE;
 	virtual void	SetAnimation( PLAYER_ANIM playerAnim ) OVERRIDE;
+	virtual void	HandleAnimEvent( animevent_t *pEvent ) OVERRIDE;
 	virtual int		OnTakeDamage( const CTakeDamageInfo &inputInfo ) OVERRIDE;
 	virtual int		OnTakeDamage_Alive( const CTakeDamageInfo &info ) OVERRIDE;
 	virtual bool	Weapon_Switch( CBaseCombatWeapon *pWeapon, int viewmodelindex = 0 ) OVERRIDE;

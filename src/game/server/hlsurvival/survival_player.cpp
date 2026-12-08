@@ -249,6 +249,16 @@ Activity CHLSurvival_Player::SelectPlayerGesture( Activity hl2mpGesture )
 	return ACT_INVALID;
 }
 
+void CHLSurvival_Player::HandleAnimEvent( animevent_t *pEvent )
+{
+	// The HL2 NPC animations players use carry NPC weapon events (fire, reload).
+	// Players fire through their weapons, so ignore those instead of warning.
+	if ( pEvent->event >= EVENT_WEAPON && pEvent->event <= EVENT_WEAPON_LAST )
+		return;
+
+	BaseClass::HandleAnimEvent( pEvent );
+}
+
 void CHLSurvival_Player::SetAnimation( PLAYER_ANIM playerAnim )
 {
 	if ( !GetModelPtr() )
