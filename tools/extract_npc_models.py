@@ -59,18 +59,20 @@ def steam_libraries():
             seen.add(k); out.append(l)
     return out
 
-def find_vpk():
+def find_vpks():
+    """Every HL2 content pack that can hold the NPC models, best first."""
+    out = []
     for lib in steam_libraries():
         sdk = os.path.join(lib, "steamapps", "common", "Source SDK Base 2013 Multiplayer")
         for rel in ("hl2/hl2_misc_dir.vpk", "hl2_complete/hl2_complete_misc_dir.vpk"):
             p = os.path.join(sdk, rel)
-            if os.path.isfile(p):
-                return p
-    return None
+            if os.path.isfile(p) and p not in out:
+                out.append(p)
+    return out
 
 def main():
     if len(sys.argv) == 3:
-        dir_vpk, mod = sys.argv[1], sys.argv[2]
+        vpks, mod = [sys.argv[1]], sys.argv[2]
     else:
         here = os.path.dirname(os.path.abspath(__file__))
         mod = os.path.join(here, "mod_hlsurvival")
@@ -78,11 +80,23 @@ def main():
             mod = os.path.join(os.path.dirname(here), "game", "mod_hlsurvival")
         if not os.path.isdir(mod):
             sys.exit("Can't find mod_hlsurvival next to this script. Put the script in the game folder.")
-        dir_vpk = find_vpk()
-        if not dir_vpk:
+        vpks = find_vpks()
+        if not vpks:
             sys.exit("Can't find Source SDK Base 2013 Multiplayer. Run with the paths: " + __doc__)
-        print("HL2 content: " + dir_vpk)
         print("Mod folder:  " + mod)
+
+    written = set()
+    for dir_vpk in vpks:
+        print("Reading " + dir_vpk)
+        n = extract(dir_vpk, mod, written)
+        print("  copied %d files" % n)
+
+    for key in ("models/combine_soldier.mdl", "models/combine_soldier_anims.mdl", "models/combine_super_soldier.mdl",
+                "models/police.mdl", "models/humans/group03/male_07.mdl"):
+        print("  %-40s %s" % (key, "OK" if key in written else "NOT FOUND"))
+    print("Done: %d files in %s" % (len(written), mod))
+
+def extract(dir_vpk, mod, written):
     if not dir_vpk.endswith("_dir.vpk"):
         sys.exit("Give the *_dir.vpk file (e.g. hl2_misc_dir.vpk)")
     base = dir_vpk[:-len("_dir.vpk")]
@@ -113,6 +127,9 @@ def main():
             low = full.lower()
             if not any(fnmatch.fnmatch(low, p) for p in PATTERNS):
                 continue
+            if low in written:
+                continue
+            written.add(low)
             data = pre
             if length:
                 if arc == 0x7FFF:
@@ -120,11 +137,11 @@ def main():
                 else:
                     with open("%s_%03d.vpk" % (base, arc), "rb") as a:
                         a.seek(off); data += a.read(length)
-            dst = os.path.join(mod, full)
+            dst = os.path.join(mod, low)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "wb") as o: o.write(data)
             count += 1
-    print("Copied %d files into %s" % (count, mod))
+    return count
 
 if __name__ == "__main__":
     try:
