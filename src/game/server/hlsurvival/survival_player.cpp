@@ -8,6 +8,7 @@
 #include "survival_player.h"
 #include "hlsurvival_gamerules.h"
 #include "team.h"
+#include "npcevent.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
