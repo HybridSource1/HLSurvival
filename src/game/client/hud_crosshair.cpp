@@ -85,6 +85,13 @@ bool CHudCrosshair::ShouldDraw( void )
 	if ( m_bHideCrosshair )
 		return false;
 
+#ifdef HLSURVIVAL
+	// The reactive survival crosshair replaces this one.
+	extern ConVar cl_survival_crosshair;
+	if ( cl_survival_crosshair.GetBool() )
+		return false;
+#endif
+
 	C_BasePlayer* pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( !pPlayer )
 		return false;
