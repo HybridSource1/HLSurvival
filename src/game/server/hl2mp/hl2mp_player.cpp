@@ -27,9 +27,6 @@
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 
 #include "ilagcompensationmanager.h"
-#ifdef HLSURVIVAL
-#include "hlsurvival_gamerules.h"
-#endif
 
 int g_iLastCitizenModel = 0;
 int g_iLastCombineModel = 0;
@@ -44,7 +41,10 @@ ConVar hl2mp_spawn_frag_fallback_radius( "hl2mp_spawn_frag_fallback_radius", "48
 
 void DropPrimedFragGrenade( CHL2MP_Player *pPlayer, CBaseCombatWeapon *pGrenade );
 
+#ifndef HLSURVIVAL
+// HL Survival links "player" to CHLSurvival_Player (hlsurvival/survival_player.cpp).
 LINK_ENTITY_TO_CLASS( player, CHL2MP_Player );
+#endif
 
 LINK_ENTITY_TO_CLASS( info_player_combine, CPointEntity );
 LINK_ENTITY_TO_CLASS( info_player_rebel, CPointEntity );
@@ -244,14 +244,6 @@ void CHL2MP_Player::GiveAllItems( void )
 
 void CHL2MP_Player::GiveDefaultItems( void )
 {
-#ifdef HLSURVIVAL
-	if ( HLSurvivalRules() )
-	{
-		HLSurvivalRules()->GiveStartingLoadout( this );
-		return;
-	}
-#endif
-
 	EquipSuit();
 
 	CBasePlayer::GiveAmmo( 255,	"Pistol");
@@ -346,10 +338,6 @@ void CHL2MP_Player::Spawn(void)
 	m_flNextModelChangeTime = 0.0f;
 	m_flNextTeamChangeTime = 0.0f;
 
-#ifdef HLSURVIVAL
-	bool bSurvivalSpectate = HLSurvivalRules() && HLSurvivalRules()->ShouldSpawnAsSpectator( this );
-#endif
-
 	PickDefaultSpawnTeam();
 
 	BaseClass::Spawn();
@@ -392,15 +380,6 @@ void CHL2MP_Player::Spawn(void)
 
 	m_bReady = false;
 
-#ifdef HLSURVIVAL
-	if ( bSurvivalSpectate )
-	{
-		// Joined while a wave is running: watch until the next buy phase.
-		RemoveAllItems( true );
-		State_Transition( STATE_OBSERVER_MODE );
-		ClientPrint( this, HUD_PRINTCENTER, "Wave in progress - you'll join at the next buy phase" );
-	}
-#endif
 }
 
 bool CHL2MP_Player::ValidatePlayerModel( const char *pModel )
@@ -490,19 +469,6 @@ void CHL2MP_Player::SetPlayerTeamModel( void )
 
 void CHL2MP_Player::SetPlayerModel( void )
 {
-#ifdef HLSURVIVAL
-	// Survival: one fixed rebel character per co-op slot so players are easy to tell apart.
-	if ( HLSurvivalRules() )
-	{
-		const char *pszSurvivalModel = HLSurvivalRules()->GetSurvivalPlayerModel( this );
-		m_iModelType = TEAM_REBELS;
-		SetModel( pszSurvivalModel );
-		SetupPlayerSoundsByModel( pszSurvivalModel );
-		m_flNextModelChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
-		return;
-	}
-#endif
-
 	const char *szModelName = NULL;
 	const char *pszCurrentModelName = modelinfo->GetModelName( GetModel());
 
@@ -616,11 +582,6 @@ void CHL2MP_Player::ResetAnimation( void )
 
 bool CHL2MP_Player::Weapon_Switch( CBaseCombatWeapon *pWeapon, int viewmodelindex )
 {
-#ifdef HLSURVIVAL
-	if ( HLSurvivalRules() && !HLSurvivalRules()->CanPlayerSwitchTo( this, pWeapon ) )
-		return false;
-#endif
-
 	bool bRet = BaseClass::Weapon_Switch( pWeapon, viewmodelindex );
 
 	if ( bRet == true )
@@ -647,13 +608,6 @@ void CHL2MP_Player::PreThink( void )
 
 	BaseClass::PreThink();
 	State_PreThink();
-
-#ifdef HLSURVIVAL
-	if ( HLSurvivalRules() )
-	{
-		HLSurvivalRules()->PlayerPreThink( this );
-	}
-#endif
 
 	//Reset bullet force accumulator, only lasts one frame
 	m_vecTotalBulletForce = vec3_origin;
@@ -1398,44 +1352,13 @@ int CHL2MP_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	if ( gpGlobals->curtime < m_flSlamProtectTime &&  (inputInfo.GetDamageType() == DMG_BLAST ) )
 		return 0;
 
-#ifdef HLSURVIVAL
-	// Wave damage scaling; allies never hurt players.
-	CTakeDamageInfo survivalInfo = inputInfo;
-	if ( HLSurvivalRules() && !HLSurvivalRules()->ModifyPlayerDamage( this, survivalInfo ) )
-		return 0;
-
-	m_vecTotalBulletForce += survivalInfo.GetDamageForce();
-
-	gamestats->Event_PlayerDamage( this, survivalInfo );
-
-	return BaseClass::OnTakeDamage( survivalInfo );
-#else
 	m_vecTotalBulletForce += inputInfo.GetDamageForce();
 	
 	gamestats->Event_PlayerDamage( this, inputInfo );
 
 	return BaseClass::OnTakeDamage( inputInfo );
-#endif
 }
 
-#ifdef HLSURVIVAL
-//-----------------------------------------------------------------------------
-// Lethal damage downs the player instead of killing them (survival revive).
-// Runs before CBaseCombatCharacter::OnTakeDamage checks health, so a downed
-// player never goes through Event_Killed.
-//-----------------------------------------------------------------------------
-int CHL2MP_Player::OnTakeDamage_Alive( const CTakeDamageInfo &info )
-{
-	int iRet = BaseClass::OnTakeDamage_Alive( info );
-
-	if ( m_iHealth <= 0 && HLSurvivalRules() )
-	{
-		HLSurvivalRules()->OnPlayerLethalDamage( this, info );
-	}
-
-	return iRet;
-}
-#endif
 
 void CHL2MP_Player::DeathSound( const CTakeDamageInfo &info )
 {

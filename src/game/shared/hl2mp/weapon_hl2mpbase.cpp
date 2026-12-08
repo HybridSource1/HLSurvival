@@ -412,8 +412,8 @@ void CWeaponHL2MPBase::SurvivalNPCFallbackFire( CAI_BaseNPC *pNPC )
 	if ( !pNPC || !IsNPCRangedWeapon() || !pNPC->GetEnemy() )
 		return;
 
-	// The animation's own fire events worked recently: leave it alone.
-	if ( gpGlobals->curtime - m_flSurvivalLastEventShot < 3.0f )
+	// Once the weapon's own fire events have arrived, they drive firing from then on.
+	if ( m_flSurvivalLastEventShot > 0.0f )
 		return;
 
 	bool bAttacking = ( pNPC->GetActivity() == ACT_RANGE_ATTACK1 ) ||

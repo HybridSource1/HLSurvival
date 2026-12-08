@@ -315,6 +315,8 @@ $Project "Server (HL Survival)"
 
 		$Folder	"HL Survival"
 		{
+			$File	"hlsurvival\survival_player.cpp"
+			$File	"hlsurvival\survival_player.h"
 			$File	"hlsurvival\survival_ai_util.cpp"
 			$File	"hlsurvival\survival_ai_util.h"
 			$File	"$SRCDIR\game\shared\hlsurvival\hlsurvival_gamerules.cpp"

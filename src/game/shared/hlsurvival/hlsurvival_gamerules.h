@@ -64,6 +64,9 @@ public:
 	virtual bool	FAllowNPCs( void ) { return true; }
 	virtual void	GoToIntermission( void );
 	virtual float	GetAmmoDamage( CBaseEntity *pAttacker, CBaseEntity *pVictim, int nAmmoType );
+	// No deathmatch leftovers: cl_playermodel / team switching is ignored, map items don't respawn.
+	virtual void	ClientSettingsChanged( CBasePlayer *pPlayer );
+	virtual int		ItemShouldRespawn( CItem *pItem );
 
 	// --- Survival hooks called from player / NPC code ---
 

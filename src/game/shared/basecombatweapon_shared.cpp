@@ -1029,7 +1029,15 @@ void CBaseCombatWeapon::SetActivity( Activity act, float duration )
 { 
 	//Adrian: Oh man...
 #if !defined( CLIENT_DLL ) && (defined( HL2MP ) || defined( PORTAL ))
-	SetModel( GetWorldModel() );
+	// HL2MP keeps the viewmodel on the server weapon. NPC-held weapons must keep their
+	// world model: the NPC fire events (EVENT_WEAPON_SMG1 etc.) live in its sequences.
+	bool bSwapWeaponModels = true;
+#ifdef HLSURVIVAL
+	if ( GetOwner() && GetOwner()->IsNPC() )
+		bSwapWeaponModels = false;
+#endif
+	if ( bSwapWeaponModels )
+		SetModel( GetWorldModel() );
 #endif
 	
 	int sequence = SelectWeightedSequence( act ); 
@@ -1040,7 +1048,8 @@ void CBaseCombatWeapon::SetActivity( Activity act, float duration )
 
 	//Adrian: Oh man again...
 #if !defined( CLIENT_DLL ) && (defined( HL2MP ) || defined( PORTAL ))
-	SetModel( GetViewModel() );
+	if ( bSwapWeaponModels )
+		SetModel( GetViewModel() );
 #endif
 
 	if ( sequence != ACTIVITY_NOT_AVAILABLE )

@@ -23,10 +23,14 @@
 		//
 		// Content order, highest priority first:
 		//   1. this mod (custom VPKs, then loose files)
-		//   2. HL2MP (player models, MP weapons)
-		//   3. hl2_complete (HL2 + Episode One + Episode Two shared content shipped with SDK Base 2013 MP)
-		//   4. Episode One / Episode Two / HL2 from the user's own Half-Life 2 install (app 220), as a fallback
-		//   5. Counter-Strike: Source (app 240) for the CS:S weapon models and sounds
+		//   2. hl2_complete / hl2 (HL2 + episodes, shipped with Source SDK Base 2013 MP)
+		//   3. Episode Two / Episode One from the user's own Half-Life 2 install (app 220)
+		//   4. Counter-Strike: Source (app 240) for the CS:S weapon models and sounds
+		//   5. HL2MP, LAST, only for the few files HL2 doesn't have (S.L.A.M.).
+		//      HL2MP's player models share file names with HL2's NPC models
+		//      (combine_soldier, police, group03 citizens); keeping HL2 first means
+		//      NPCs get their real NPC models and animations. Players use the HL2
+		//      rebel models; the player code animates them with NPC animations.
 		//
 		// Paths that don't exist on a user's machine are skipped, so the app 220 / 240 lines are safe
 		// to leave in even when those games aren't installed. Type "path" in the console to debug.
@@ -39,10 +43,6 @@
 			game+game_write		|gameinfo_path|.
 			default_write_path	|gameinfo_path|.
 			gamebin				|gameinfo_path|bin
-
-			// HL2MP
-			game+mod			|appid_243750|hl2mp/hl2mp_english.vpk
-			game+mod			|appid_243750|hl2mp/hl2mp_pak.vpk
 
 			// HL2 + episodes, as shipped with Source SDK Base 2013 Multiplayer
 			game				|appid_243750|hl2_complete/hl2_complete_textures.vpk
@@ -62,12 +62,15 @@
 			// Counter-Strike: Source weapons (models, sounds, materials)
 			game				|appid_240|cstrike/cstrike_pak.vpk
 
-			platform			|appid_243750|platform/platform_misc.vpk
+			// HL2MP: fallback only (see above)
+			game				|appid_243750|hl2mp/hl2mp_english.vpk
+			game				|appid_243750|hl2mp/hl2mp_pak.vpk
 
-			game				|appid_243750|hl2mp
+			platform			|appid_243750|platform/platform_misc.vpk
 
 			game				|appid_243750|hl2_complete
 			game				|appid_243750|hl2
+			game				|appid_243750|hl2mp
 			platform			|appid_243750|platform
 
 			game+download	mod_hlsurvival/download

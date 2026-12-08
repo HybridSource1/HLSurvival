@@ -176,6 +176,19 @@ void CHLSurvivalRules::Think( void )
 		m_pDirector->Think();
 }
 
+void CHLSurvivalRules::ClientSettingsChanged( CBasePlayer *pPlayer )
+{
+	// Skip CHL2MPRules: its cl_playermodel handling swaps models and teams.
+	// Survival characters are fixed per slot (CHLSurvival_Player::SetPlayerModel).
+	CTeamplayRules::ClientSettingsChanged( pPlayer );
+}
+
+int CHLSurvivalRules::ItemShouldRespawn( CItem *pItem )
+{
+	// Map-placed ammo/health is a one-time find, not a deathmatch respawning pickup.
+	return GR_ITEM_RESPAWN_NO;
+}
+
 void CHLSurvivalRules::GoToIntermission( void )
 {
 	// Only used for the "next map" vote; survival has no frag/time limit.

@@ -30,6 +30,17 @@ Needs Source SDK Base 2013 Multiplayer (app 243750). Episode content is mounted 
 | `src/game/server/hlsurvival/` | Wave director, economy, downed/revive, support drops, map entities, AI helpers |
 | `src/game/client/hlsurvival/` | HUD, revive HUD, buy menu, view bob / camera feel |
 
+## Not HL2DM any more
+
+HL Survival still builds on HL2MP's code (networking, weapons, prediction) but none of the deathmatch layer is used:
+
+- **Player:** `CHLSurvival_Player` / `C_HLSurvival_Player` (`hlsurvival/survival_player.*`, `hlsurvival/c_survival_player.*`) is the `player` entity. Loadout, fixed per-slot rebel models, no teams (everyone `TEAM_UNASSIGNED`, spectators allowed), downed/revive, late-join spectate, view bob. `CHL2MP_Player` is stock again.
+- **Player animation:** players use HL2's rebel models. `CHLSurvival_Player::SetAnimation` tries the HL2MP player activity first, then the HL2 NPC activity through the weapon's NPC activity table (`ACT_RUN_AIM` -> `ACT_RUN_AIM_RIFLE`...). The sequence is picked on the server and networked, so other players animate.
+- **Rules:** no frag/time limit, ready-restart or cl_playermodel/team switching; map items don't respawn.
+- **Content:** `gameinfo.txt` mounts HL2 + episodes first and HL2MP last (only for files HL2 lacks, e.g. S.L.A.M.), so NPCs load HL2's NPC models instead of HL2DM's same-named player models.
+- **UI:** own `GameMenu.res`, `motd.txt`, scoreboard says "Survivors".
+- **Weapons** keep their HL2 entity names (`weapon_smg1`...) so HL2 maps and NPC keyvalues work; NPC support is built into `CWeaponHL2MPBase`.
+
 ## Changes to shared SDK code
 
 These are small, guarded where they change behaviour, and keep stock HL2MP and HL2 working:
@@ -40,7 +51,8 @@ These are small, guarded where they change behaviour, and keep stock HL2MP and H
 - **NPCs can use HL2MP weapons** (`weapon_hl2mpbase`, SMG1, AR2, pistol, shotgun): fire anim events, `CapabilitiesGet`, the AR2 energy ball, and HL2's NPC activity tables. The MP weapons were player-only, so armed Combine never fired.
 - NPC bullet damage (`CHLSurvivalRules::GetAmmoDamage`). HL2MP's ammo table has 0 NPC damage; NPC-only ammo types were added (gunship cannon, strider minigun…).
 - Hunter: Episode Two strider-buster hooks stubbed; RPG custom-detonator calls skipped (HL2MP's `CMissile` doesn't have them).
-- Hooks (all `#ifdef HLSURVIVAL`): `CHL2MP_Player` (loadout, per-slot models, downed intercept, revive think, late-join spectate, weapon switch while downed), `CAI_BaseNPC` (kill/damage for rewards), HL2 game movement, suit power (stamina), `DefaultReload` (reload perk), HL2MP viewmodel bob, footsteps.
+- **NPC-held HL2MP weapons keep their world model** (`CBaseCombatWeapon::SetActivity`). HL2MP swaps the server weapon to its viewmodel, which threw away the world-model fire events (`EVENT_WEAPON_SMG1` etc.) that make NPCs shoot. A fallback in `CWeaponHL2MPBase::SurvivalNPCFallbackFire` still fires if a weapon never gets those events.
+- Hooks (all `#ifdef HLSURVIVAL`): `CAI_BaseNPC` (kill/damage for rewards), HL2 game movement, suit power (stamina), `DefaultReload` (reload perk), HL2MP viewmodel bob, footsteps.
 
 ## Match flow
 
