@@ -472,6 +472,10 @@ void CHLSurvivalRules::ClientDisconnected( edict_t *pClient )
 //-----------------------------------------------------------------------------
 // Weapons
 //-----------------------------------------------------------------------------
+#ifdef GAME_DLL
+bool g_bSurvivalCheatGive = false;
+#endif
+
 bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapon *pWeapon )
 {
 	// Downed players can't pick anything up.
@@ -480,7 +484,11 @@ bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapo
 
 	// Two primary slots: picking up a third primary off the ground isn't allowed
 	// (buying one replaces a slot instead).
-	if ( SurvivalShop_IsPrimaryWeapon( pWeapon->GetClassname() ) && !pPlayer->Weapon_OwnsThisType( pWeapon->GetClassname() ) )
+	bool bCheatGive = false;
+#ifdef GAME_DLL
+	bCheatGive = g_bSurvivalCheatGive;
+#endif
+	if ( !bCheatGive && SurvivalShop_IsPrimaryWeapon( pWeapon->GetClassname() ) && !pPlayer->Weapon_OwnsThisType( pWeapon->GetClassname() ) )
 	{
 		int iPrimaries = 0;
 		for ( int i = 0; i < pPlayer->WeaponCount(); i++ )
@@ -491,7 +499,17 @@ bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapo
 		}
 
 		if ( iPrimaries >= 2 )
+		{
+#ifdef GAME_DLL
+			static float s_flLastHint = 0.0f;
+			if ( gpGlobals->curtime - s_flLastHint > 2.0f )
+			{
+				s_flLastHint = gpGlobals->curtime;
+				ClientPrint( pPlayer, HUD_PRINTCENTER, "You can only carry two primary weapons" );
+			}
+#endif
 			return false;
+		}
 	}
 
 	return BaseClass::CanHavePlayerItem( pPlayer, pWeapon );

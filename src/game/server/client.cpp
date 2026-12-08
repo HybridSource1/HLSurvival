@@ -917,7 +917,15 @@ CON_COMMAND( give, "Give item to player.\n\tArguments: <item_name>" )
 		}
 
 		string_t iszItem = AllocPooledString( item_to_give );	// Make a copy of the classname
+#ifdef HLSURVIVAL
+		// Cheat give skips the two-primary carry limit.
+		extern bool g_bSurvivalCheatGive;
+		g_bSurvivalCheatGive = true;
+#endif
 		pPlayer->GiveNamedItem( STRING(iszItem) );
+#ifdef HLSURVIVAL
+		g_bSurvivalCheatGive = false;
+#endif
 	}
 }
 
