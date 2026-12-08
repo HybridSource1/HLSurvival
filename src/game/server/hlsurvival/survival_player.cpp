@@ -30,6 +30,10 @@ void CHLSurvival_Player::Spawn( void )
 
 	BaseClass::Spawn();
 
+	// Never leave a player without a model (clients crash on a model-less player).
+	if ( !GetModelPtr() )
+		SetPlayerModel();
+
 	if ( bSpectate )
 	{
 		// Joined while a wave is running: watch until the next buy phase.
@@ -69,7 +73,12 @@ void CHLSurvival_Player::SetPlayerModel( void )
 void CHLSurvival_Player::PickDefaultSpawnTeam( void )
 {
 	// Co-op: every player is on one side. Spectators stay spectators.
-	if ( GetTeamNumber() != TEAM_UNASSIGNED && GetTeamNumber() != TEAM_SPECTATOR )
+	// A new player has no model yet: ChangeTeam registers them with the team and
+	// calls SetPlayerModel (CHL2MP_Player::ChangeTeam), like HL2MP does on join.
+	if ( GetTeamNumber() == TEAM_SPECTATOR )
+		return;
+
+	if ( GetTeamNumber() != TEAM_UNASSIGNED || GetModelPtr() == NULL )
 	{
 		ChangeTeam( TEAM_UNASSIGNED );
 	}
