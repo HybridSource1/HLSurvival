@@ -728,6 +728,17 @@ void CViewRender::SetUpViews()
 	//Adjust the viewmodel's FOV to move with any FOV offsets on the viewer's end
 	viewEye.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;
 
+#ifdef HLSURVIVAL
+	// Weapons can ask for their own viewmodel FOV (the CS:S guns are made for 65,
+	// HL2's for 54). Keep the player's viewmodel_fov preference as an offset.
+	C_BasePlayer *pFovPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BaseCombatWeapon *pFovWeapon = pFovPlayer ? pFovPlayer->GetActiveWeapon() : NULL;
+	if ( pFovWeapon && pFovWeapon->GetWpnData().flViewModelFOV > 0.0f )
+	{
+		viewEye.fovViewmodel += pFovWeapon->GetWpnData().flViewModelFOV - 54.0f;
+	}
+#endif
+
 	if ( UseVR() )
 	{
 		// Let the headtracking read the status of the HMD, etc.

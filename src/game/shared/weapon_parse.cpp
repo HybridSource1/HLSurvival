@@ -316,6 +316,9 @@ FileWeaponInfo_t::FileWeaponInfo_t()
 	szPrintName[0] = 0;
 
 	szViewModel[0] = 0;
+#ifdef HLSURVIVAL
+	flViewModelFOV = 0.0f;
+#endif
 	szWorldModel[0] = 0;
 	szAnimationPrefix[0] = 0;
 	iSlot = 0;
@@ -379,6 +382,9 @@ void FileWeaponInfo_t::Parse( KeyValues *pKeyValuesData, const char *szWeaponNam
 		iSlot = pKeyValuesData->GetInt( "bucket_360", iSlot );
 		iPosition = pKeyValuesData->GetInt( "bucket_position_360", iPosition );
 	}
+#ifdef HLSURVIVAL
+	flViewModelFOV = pKeyValuesData->GetFloat( "viewmodel_fov", 0.0f );
+#endif
 	iMaxClip1 = pKeyValuesData->GetInt( "clip_size", WEAPON_NOCLIP );					// Max primary clips gun can hold (assume they don't use clips by default)
 	iMaxClip2 = pKeyValuesData->GetInt( "clip2_size", WEAPON_NOCLIP );					// Max secondary clips gun can hold (assume they don't use clips by default)
 	iDefaultClip1 = pKeyValuesData->GetInt( "default_clip", iMaxClip1 );		// amount of primary ammo placed in the primary clip when it's picked up
