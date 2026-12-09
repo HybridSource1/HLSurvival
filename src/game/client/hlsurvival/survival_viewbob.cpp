@@ -341,6 +341,7 @@ struct SurvivalVMState_t
 	int		iLastFrame;
 	float	pos[3], posVel[3];
 	float	ang[3], angVel[3];
+	float	sway[2], swayVel[2];	// look sway: pitch, yaw (degrees)
 	float	flWall;				// 0..1 smoothed wall proximity
 	float	flCrouch;			// 0..1 smoothed crouch
 };
@@ -447,15 +448,14 @@ static void UpdateViewModelState( C_BasePlayer *pPlayer, const QAngle &angles )
 	tAng[0] += flSprint * 6.0f;
 	tAng[1] += flSprint * 8.0f;
 
-	// Look sway: the gun drags behind fast turns.
+	// Look sway: a firm grip. The gun trails a turn by a degree or so and
+	// catches up quickly with no wobble (its own stiff, critically damped
+	// spring below, separate from the bouncier movement springs).
 	float flSway = cl_survival_vm_sway.GetFloat();
-	float flYawLag = clamp( s_View.flYawVel * 0.006f, -4.0f, 4.0f ) * flSway;
-	float flPitchLag = clamp( s_View.flPitchVel * 0.005f, -3.0f, 3.0f ) * flSway;
-	tPos[1] -= flYawLag * 0.35f;
-	tPos[2] += flPitchLag * 0.25f;
-	tAng[1] += flYawLag;
-	tAng[2] -= flYawLag * 0.6f;
-	tAng[0] -= flPitchLag;
+	float flYawLag = clamp( s_View.flYawVel * 0.0025f, -1.6f, 1.6f ) * flSway;
+	float flPitchLag = clamp( s_View.flPitchVel * 0.002f, -1.2f, 1.2f ) * flSway;
+	SpringStep( s_VM.sway[0], s_VM.swayVel[0], -flPitchLag, 320.0f, 1.0f, flDt );
+	SpringStep( s_VM.sway[1], s_VM.swayVel[1], flYawLag, 320.0f, 1.0f, flDt );
 
 	// Scale everything except the wall pose (which is about clipping, not feel).
 	for ( int i = 0; i < 3; i++ )
@@ -482,8 +482,8 @@ static void UpdateViewModelState( C_BasePlayer *pPlayer, const QAngle &angles )
 	// Position springs are slightly bouncy so landings settle with a wobble.
 	for ( int i = 0; i < 3; i++ )
 	{
-		SpringStep( s_VM.pos[i], s_VM.posVel[i], tPos[i], 110.0f, 0.55f, flDt );
-		SpringStep( s_VM.ang[i], s_VM.angVel[i], tAng[i], 90.0f, 0.6f, flDt );
+		SpringStep( s_VM.pos[i], s_VM.posVel[i], tPos[i], 130.0f, 0.65f, flDt );
+		SpringStep( s_VM.ang[i], s_VM.angVel[i], tAng[i], 150.0f, 0.8f, flDt );
 		s_VM.pos[i] = clamp( s_VM.pos[i], -12.0f, 12.0f );
 		s_VM.ang[i] = clamp( s_VM.ang[i], -30.0f, 30.0f );
 	}
@@ -506,6 +506,13 @@ void SurvivalViewBob_ApplyViewModel( C_BasePlayer *pPlayer, Vector &origin, QAng
 	angles[PITCH] += s_VM.ang[0];
 	angles[YAW] += s_VM.ang[1];
 	angles[ROLL] += s_VM.ang[2];
+
+	// Look sway: mostly rotation, a hint of roll and slide.
+	float flMotionScale = cl_survival_vm_motion.GetFloat();
+	angles[PITCH] += s_VM.sway[0] * flMotionScale;
+	angles[YAW] += s_VM.sway[1] * flMotionScale;
+	angles[ROLL] -= s_VM.sway[1] * 0.35f * flMotionScale;
+	origin -= vecRight * ( s_VM.sway[1] * 0.12f * flMotionScale );
 
 	// Footstep bob: a small figure-8, damped near walls.
 	float flBob = cl_survival_vm_bob.GetFloat() * s_View.flAmount * ( 1.0f - 0.7f * s_VM.flWall );

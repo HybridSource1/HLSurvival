@@ -460,10 +460,26 @@ float g_fMaxViewModelLag = 1.5f;
 
 ConVar sv_viewmodel_lag_do_angles( "sv_viewmodel_lag_do_angles", "1", FCVAR_CHEAT | FCVAR_REPLICATED );
 
+#if defined( HLSURVIVAL ) && defined( CLIENT_DLL )
+// Survival has its own tighter look sway (survival_viewbob.cpp); HL2's drift made
+// the gun slide loosely across the screen when turning.
+ConVar cl_survival_vm_hl2lag( "cl_survival_vm_hl2lag", "0", FCVAR_ARCHIVE, "Use HL2's loose viewmodel drift when turning (0 = off)." );
+#endif
+
 void CBaseViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& original_angles )
 {
 	Vector vOriginalOrigin = origin;
 	QAngle vOriginalAngles = angles;
+
+#if defined( HLSURVIVAL ) && defined( CLIENT_DLL )
+	if ( !cl_survival_vm_hl2lag.GetBool() )
+	{
+		// Keep the facing in sync so turning the cvar on later doesn't pop.
+		AngleVectors( angles, &m_vecLastFacing );
+	}
+	else
+#endif
+	{
 
 	// Calculate our drift
 	Vector	forward;
@@ -493,10 +509,11 @@ void CBaseViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& o
 
 		Assert( m_vecLastFacing.IsValid() );
 	}
+	}
 
 	if ( sv_viewmodel_lag_do_angles.GetBool() )
 	{
-		Vector right, up;
+		Vector forward, right, up;
 		AngleVectors( original_angles, &forward, &right, &up );
 
 		float pitch = original_angles[ PITCH ];
