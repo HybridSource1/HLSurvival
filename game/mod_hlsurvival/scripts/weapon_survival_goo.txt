@@ -1,0 +1,63 @@
+// Goo cannon (HL Survival). Uses the gravity gun models.
+WeaponData
+{
+	"printname"		"Goo Cannon"
+	"viewmodel"		"models/weapons/v_physcannon.mdl"
+	"playermodel"	"models/weapons/w_physics.mdl"
+	"anim_prefix"	"physgun"
+	"bucket"		"5"
+	"bucket_position"	"0"
+
+	"clip_size"			"-1"
+	"clip2_size"		"-1"
+	"default_clip"		"80"
+	"default_clip2"		"-1"
+	"primary_ammo"		"SurvivalGoo"
+	"secondary_ammo"	"None"
+
+	"weight"		"3"
+	"item_flags"	"0"
+	"autoswitchfrom"	"0"
+	"autoswitchto"		"0"
+
+	SoundData
+	{
+		"single_shot"	"Weapon_SurvivalGoo.Fire"
+		"empty"			"Weapon_Pistol.Empty"
+	}
+
+	TextureData
+	{
+		"weapon"
+		{
+			"font"		"WeaponIcons"
+			"character"	"m"
+		}
+		"weapon_s"
+		{
+			"font"		"WeaponIconsSelected"
+			"character"	"m"
+		}
+		"ammo"
+		{
+			"font"		"WeaponIcons"
+			"character"	"m"
+		}
+		"crosshair"
+		{
+			"file"		"sprites/crosshairs"
+			"x"			"0"
+			"y"			"48"
+			"width"		"24"
+			"height"	"24"
+		}
+		"autoaim"
+		{
+			"file"		"sprites/crosshairs"
+			"x"			"0"
+			"y"			"48"
+			"width"		"24"
+			"height"	"24"
+		}
+	}
+}

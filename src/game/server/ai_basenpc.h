@@ -503,6 +503,18 @@ public:
 #ifdef HLSURVIVAL
 	// Bitmask of player entindexes that damaged this NPC (survival assist rewards).
 	unsigned int		m_nSurvivalDamagerMask;
+
+	// Goo cannon: goo builds up until the NPC is frozen solid for a while.
+	void				SurvivalGooFreeze( float flDuration );
+	void				SurvivalGooThaw( void );
+	bool				IsSurvivalGooFrozen( void ) const { return m_bSurvivalGooFrozen; }
+	float				m_flSurvivalGoo;
+	float				m_flSurvivalGooTime;
+	float				m_flSurvivalGooThawTime;
+	bool				m_bSurvivalGooFrozen;
+	MoveType_t			m_SurvivalPreFreezeMoveType;
+	float				m_flSurvivalPreFreezeGravity;
+	EHANDLE				m_hSurvivalGooShell;
 #endif
 
 	virtual int			Save( ISave &save ); 

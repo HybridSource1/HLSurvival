@@ -976,6 +976,7 @@ CAmmoDef *GetAmmoDef()
 		def.AddAmmoType("45ACP",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 7,   4,   150,  BULLET_IMPULSE(230, 900), 0 );
 		def.AddAmmoType("556mm",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 8,   3,   180,  BULLET_IMPULSE(62, 3100), 0 );
 		def.AddAmmoType("762mm",	DMG_BULLET, TRACER_LINE_AND_WHIZ, 11,  5,   120,  BULLET_IMPULSE(150, 2800), 0 );
+		def.AddAmmoType("SurvivalGoo",	DMG_GENERIC, TRACER_NONE,	0,	0,	80,	0,	0 );	// goo cannon (regenerates)
 
 		def.AddAmmoType("CombineCannon",		DMG_BULLET,				TRACER_LINE,			3,			40,			0,			1.5 * 750 * 12,				0 );
 		def.AddAmmoType("StriderMinigun",		DMG_BULLET,				TRACER_LINE,			5,			15,			15,			1.0 * 750 * 12,				AMMO_FORCE_DROP_IF_CARRIED );

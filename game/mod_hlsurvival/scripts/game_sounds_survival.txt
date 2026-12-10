@@ -58,3 +58,44 @@
 	"pitch"			"140"
 	"wave"			"buttons/blip1.wav"
 }
+
+// Goo cannon
+"Weapon_SurvivalGoo.Fire"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"0.7"
+	"soundlevel"	"SNDLVL_75dB"
+	"pitch"			"120,135"
+	"rndwave"
+	{
+		"wave"	"weapons/bugbait/bugbait_squeeze1.wav"
+		"wave"	"weapons/bugbait/bugbait_squeeze2.wav"
+		"wave"	"weapons/bugbait/bugbait_squeeze3.wav"
+	}
+}
+
+"SurvivalGoo.Splat"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.55"
+	"soundlevel"	"SNDLVL_70dB"
+	"pitch"			"90,110"
+	"rndwave"
+	{
+		"wave"	"weapons/bugbait/bugbait_impact1.wav"
+		"wave"	"weapons/bugbait/bugbait_impact3.wav"
+	}
+}
+
+"SurvivalGoo.Freeze"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.8"
+	"soundlevel"	"SNDLVL_75dB"
+	"pitch"			"80,95"
+	"rndwave"
+	{
+		"wave"	"physics/flesh/flesh_squishy_impact_hard1.wav"
+		"wave"	"physics/flesh/flesh_squishy_impact_hard2.wav"
+	}
+}

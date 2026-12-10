@@ -583,6 +583,14 @@ void CAI_BaseNPC::SelectDeathPose( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CAI_BaseNPC::Event_Killed( const CTakeDamageInfo &info )
 {
+#ifdef HLSURVIVAL
+	// Frozen in goo still dies (the debug freeze below doesn't).
+	if ( m_bSurvivalGooFrozen )
+	{
+		SurvivalGooThaw();
+	}
+	else
+#endif
 	if (IsCurSchedule(SCHED_NPC_FREEZE))
 	{
 		// We're frozen; don't die.
@@ -11293,6 +11301,46 @@ bool CAI_BaseNPC::KeyValue( const char *szKeyName, const char *szValue )
 
 //-----------------------------------------------------------------------------
 // Purpose: Debug function to make this NPC freeze in place (or unfreeze).
+#ifdef HLSURVIVAL
+//-----------------------------------------------------------------------------
+// Goo cannon freeze: same mechanism as the npc_freeze debug command, but the
+// move type and gravity are remembered and restored, and it times out.
+//-----------------------------------------------------------------------------
+void CAI_BaseNPC::SurvivalGooFreeze( float flDuration )
+{
+	if ( !m_bSurvivalGooFrozen )
+	{
+		m_SurvivalPreFreezeMoveType = GetMoveType();
+		m_flSurvivalPreFreezeGravity = GetGravity();
+		m_bSurvivalGooFrozen = true;
+
+		SetCondition( COND_NPC_FREEZE );
+		SetMoveType( MOVETYPE_NONE );
+		SetGravity( 0 );
+		SetLocalAngularVelocity( vec3_angle );
+		SetAbsVelocity( vec3_origin );
+		SetPlaybackRate( 0.0f );
+		GetNavigator()->StopMoving( false );
+	}
+	m_flSurvivalGooThawTime = gpGlobals->curtime + flDuration;
+}
+
+void CAI_BaseNPC::SurvivalGooThaw( void )
+{
+	if ( !m_bSurvivalGooFrozen )
+		return;
+
+	m_bSurvivalGooFrozen = false;
+	ClearCondition( COND_NPC_FREEZE );
+	SetCondition( COND_NPC_UNFREEZE );
+	m_Activity = ACT_RESET;
+	SetMoveType( m_SurvivalPreFreezeMoveType );
+	SetGravity( m_flSurvivalPreFreezeGravity );
+	SetPlaybackRate( 1.0f );
+	m_flSurvivalGoo = 0.0f;
+}
+#endif
+
 //-----------------------------------------------------------------------------
 void CAI_BaseNPC::ToggleFreeze(void) 
 {
@@ -11348,6 +11396,12 @@ CAI_BaseNPC::CAI_BaseNPC(void)
 {
 #ifdef HLSURVIVAL
 	m_nSurvivalDamagerMask = 0;
+	m_flSurvivalGoo = 0.0f;
+	m_flSurvivalGooTime = 0.0f;
+	m_flSurvivalGooThawTime = 0.0f;
+	m_bSurvivalGooFrozen = false;
+	m_SurvivalPreFreezeMoveType = MOVETYPE_STEP;
+	m_flSurvivalPreFreezeGravity = 1.0f;
 #endif
 	m_pMotor = NULL;
 	m_pMoveProbe = NULL;

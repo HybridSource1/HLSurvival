@@ -139,6 +139,27 @@ def make_logo(w=1024, h=256):
     bar.text((bx + 20, 92), "λ", font=lam, fill=ACCENT + (255,))
     return img
 
+# --- Goo foam texture -------------------------------------------------------
+def make_goo_foam(size=256, seed=11):
+    """Tileable pale foam: overlapping bubbles with soft dark rims."""
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
+    shade = np.ones((size, size), np.float32)
+    for _ in range(140):
+        cx, cy = rng.random() * size, rng.random() * size
+        r = size * (0.015 + 0.06 * rng.random() ** 2)
+        # wrap-around distance so the texture tiles
+        dx = np.minimum(np.abs(x - cx), size - np.abs(x - cx))
+        dy = np.minimum(np.abs(y - cy), size - np.abs(y - cy))
+        d = np.sqrt(dx * dx + dy * dy) / r
+        rim = np.exp(-((d - 1.0) / 0.12) ** 2) * 0.16      # thin darker bubble edge
+        glint = np.exp(-((d - 0.45) / 0.18) ** 2) * 0.05    # faint highlight inside
+        shade -= rim
+        shade += glint * (d < 1.0)
+    shade = np.clip(shade, 0.72, 1.0)
+    rgb = np.stack([shade, shade, shade], -1) * 255.0
+    return Image.fromarray(rgb.astype(np.uint8), "RGB")
+
 def main():
     bg_wide = make_background(2048, 1024)
     write_vtf(os.path.join(MOD, "materials/console/background01_widescreen.vtf"), bg_wide)
@@ -150,6 +171,11 @@ def main():
     logo = make_logo()
     write_vtf(os.path.join(MOD, "materials/vgui/logo/hlsurvival.vtf"), logo)
     write_vmt(os.path.join(MOD, "materials/vgui/logo/hlsurvival.vmt"), "vgui/logo/hlsurvival", True)
+
+    foam = make_goo_foam()
+    write_vtf(os.path.join(MOD, "materials/survival/goo_foam.vtf"), foam)
+    with open(os.path.join(MOD, "materials/survival/goo.vmt"), "w") as f:
+        f.write('"UnlitGeneric"\n{\n\t"$basetexture" "survival/goo_foam"\n\t"$vertexcolor" "1"\n}\n')
 
     # Previews for checking without the game
     prev = os.path.join(ROOT, "tools", "ui_preview")

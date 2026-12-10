@@ -29,6 +29,7 @@ static const SurvivalShopItem_t s_ShopItems[] =
 	{ "weapon_crossbow",		"Crossbow",					SURVIVAL_SHOP_WEAPON,		W,		2000,	5,		SURVIVAL_GIVE_WEAPON,		"weapon_crossbow",		10,								true },
 	{ "weapon_rpg",				"RPG",						SURVIVAL_SHOP_WEAPON,		W,		3000,	8,		SURVIVAL_GIVE_WEAPON,		"weapon_rpg",			3,								true },
 	// CS:S weapons (shared/hlsurvival/css, ported from Blixibon's "CS:S weapons in HL2"; models/sounds from CS:S)
+	{ "weapon_survival_goo",	"Goo Cannon",				SURVIVAL_SHOP_WEAPON,		W,		1500,	2,		SURVIVAL_GIVE_WEAPON,		"weapon_survival_goo",	0,								true },
 	{ "weapon_css_deagle",		"Desert Eagle",				SURVIVAL_SHOP_WEAPON,		W,		650,	0,		SURVIVAL_GIVE_WEAPON,		"weapon_css_deagle",	14,								true },
 	{ "weapon_css_mp5navy",		"MP5",						SURVIVAL_SHOP_WEAPON,		W,		900,	0,		SURVIVAL_GIVE_WEAPON,		"weapon_css_mp5navy",	120,							true },
 	{ "weapon_css_ump45",		"UMP-45",					SURVIVAL_SHOP_WEAPON,		W,		1000,	1,		SURVIVAL_GIVE_WEAPON,		"weapon_css_ump45",		75,								true },
