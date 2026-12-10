@@ -144,6 +144,21 @@ void CHudSurvival::Paint( void )
 	PaintDownedMarkers( pState, iLocal );
 }
 
+static void CountReady( CSurvivalGameState *pState, int &iReady, int &iTotal )
+{
+	iReady = iTotal = 0;
+	if ( !g_PR )
+		return;
+	for ( int i = 1; i <= gpGlobals->maxClients && i < SURVIVAL_PLAYER_SLOTS; i++ )
+	{
+		if ( !g_PR->IsConnected( i ) || g_PR->IsFakePlayer( i ) )
+			continue;
+		iTotal++;
+		if ( pState->IsReady( i ) )
+			iReady++;
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Top center: wave, phase, timer, enemies
 //-----------------------------------------------------------------------------
@@ -157,7 +172,21 @@ void CHudSurvival::PaintWaveInfo( CSurvivalGameState *pState )
 	switch ( pState->GetPhase() )
 	{
 	case SURVIVAL_PHASE_WAITING:
-		if ( pState->GetPhaseEndTime() > 0.0f )
+	{
+		extern ConVar sv_survival_ready_to_start;
+		int iReady = 0, iTotal = 0;
+		CountReady( pState, iReady, iTotal );
+
+		if ( sv_survival_ready_to_start.GetBool() )
+		{
+			Q_snprintf( szLine, sizeof( szLine ), "WAITING FOR PLAYERS  %d/%d READY", iReady, iTotal );
+			if ( pState->GetPhaseEndTime() > 0.0f )
+			{
+				FormatTime( pState->GetPhaseTimeLeft(), szTime, sizeof( szTime ) );
+				Q_snprintf( szLine, sizeof( szLine ), "WAITING FOR PLAYERS  %d/%d READY  (%s)", iReady, iTotal, szTime );
+			}
+		}
+		else if ( pState->GetPhaseEndTime() > 0.0f )
 		{
 			FormatTime( pState->GetPhaseTimeLeft(), szTime, sizeof( szTime ) );
 			Q_snprintf( szLine, sizeof( szLine ), "WAVE 1 IN %s", szTime );
@@ -167,8 +196,20 @@ void CHudSurvival::PaintWaveInfo( CSurvivalGameState *pState )
 			Q_strncpy( szLine, "WAITING FOR PLAYERS", sizeof( szLine ) );
 		}
 		y += DrawHudText( m_hLargeFont, iCenterX, y, m_TextColor, szLine, 1 );
-		DrawHudText( m_hSmallFont, iCenterX, y + YRES( 2 ), m_DimColor, "Use an armory to buy gear. Type survival_ready when you're set.", 1 );
+
+		C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+		bool bLocalReady = pLocal && pState->IsReady( pLocal->entindex() );
+		const char *pszKey = engine->Key_LookupBinding( SURVIVAL_CMD_READY );
+		char szKey[32];
+		Q_strncpy( szKey, pszKey ? pszKey : "F3", sizeof( szKey ) );
+		Q_strupr( szKey );
+		if ( bLocalReady )
+			Q_snprintf( szLine, sizeof( szLine ), "You're ready. Press %s to cancel.", szKey );
+		else
+			Q_snprintf( szLine, sizeof( szLine ), "Buy gear at an armory, then press %s to ready up. Wave 1 starts when everyone is ready.", szKey );
+		DrawHudText( m_hSmallFont, iCenterX, y + YRES( 2 ), bLocalReady ? m_GoodColor : m_DimColor, szLine, 1 );
 		break;
+	}
 
 	case SURVIVAL_PHASE_BUY:
 		FormatTime( pState->GetPhaseTimeLeft(), szTime, sizeof( szTime ) );
@@ -241,6 +282,12 @@ void CHudSurvival::PaintTeammates( CSurvivalGameState *pState, int iLocal )
 			nameColor = m_AlertColor;
 			float flLeft = MAX( 0.0f, pState->GetBleedOutTime( i ) - gpGlobals->curtime );
 			Q_snprintf( szStatus, sizeof( szStatus ), "  DOWN (%.0fs)", flLeft );
+		}
+
+		else if ( ( pState->IsPhase( SURVIVAL_PHASE_WAITING ) || pState->IsPhase( SURVIVAL_PHASE_BUY ) ) && pState->IsReady( i ) )
+		{
+			nameColor = m_GoodColor;
+			Q_strncpy( szStatus, "  READY", sizeof( szStatus ) );
 		}
 
 		char szLine[128];

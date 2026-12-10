@@ -348,6 +348,19 @@ void CHudDamageIndicator::MsgFunc_Damage( bf_read &msg )
 		return;
 	}
 
+#ifdef HLSURVIVAL
+	// Survival draws its own directional arcs (hud_survival_feedback.cpp) in
+	// place of HL2's red screen-edge flashes.
+	{
+		extern void SurvivalDamageDir_Add( const Vector &vecFrom, int iDamage );
+		extern ConVar cl_survival_damage_direction;
+		if ( damageTaken > 0 || armor > 0 )
+			SurvivalDamageDir_Add( vecFrom, damageTaken + armor );
+		if ( cl_survival_damage_direction.GetBool() )
+			return;
+	}
+#endif
+
 	// ignore damage without direction
 	// this should never happen, unless it's drowning damage, 
 	// or the player is forcibly killed, handled above

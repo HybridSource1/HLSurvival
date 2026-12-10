@@ -79,12 +79,40 @@ static CBasePlayer *GetResponsiblePlayer( CBaseEntity *pAttacker, bool *pbViaSup
 //-----------------------------------------------------------------------------
 // NPC hooks (from CAI_BaseNPC)
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// Hit markers: tell the shooter their hit landed (client draws the marker).
+//-----------------------------------------------------------------------------
+#define SURVIVAL_HIT_KILL		1
+#define SURVIVAL_HIT_HEADSHOT	2
+
+static void SendHitMarker( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, bool bKill )
+{
+	if ( !pPlayer || pPlayer->IsFakeClient() )
+		return;
+
+	// No markers for shooting friendlies.
+	if ( pNPC->IRelationType( pPlayer ) == D_LI )
+		return;
+
+	int iFlags = bKill ? SURVIVAL_HIT_KILL : 0;
+	if ( pNPC->LastHitGroup() == HITGROUP_HEAD )
+		iFlags |= SURVIVAL_HIT_HEADSHOT;
+
+	CSingleUserRecipientFilter filter( pPlayer );
+	UserMessageBegin( filter, "SurvivalHit" );
+		WRITE_BYTE( iFlags );
+	MessageEnd();
+}
+
 void CHLSurvivalRules::OnNPCDamaged( CAI_BaseNPC *pNPC, const CTakeDamageInfo &info )
 {
 	bool bViaSupport;
 	CBasePlayer *pPlayer = GetResponsiblePlayer( info.GetAttacker(), &bViaSupport );
 	if ( !pPlayer || bViaSupport )
 		return;
+
+	if ( info.GetDamage() > 0.0f && pNPC->GetHealth() > 0 )
+		SendHitMarker( pPlayer, pNPC, false );
 
 	int iSlot = pPlayer->entindex();
 	if ( iSlot > 0 && iSlot < 32 )
@@ -107,6 +135,9 @@ void CHLSurvivalRules::OnNPCKilled( CAI_BaseNPC *pNPC, const CTakeDamageInfo &in
 	bool bViaSupport;
 	CBasePlayer *pKiller = GetResponsiblePlayer( info.GetAttacker(), &bViaSupport );
 	int iKillerSlot = pKiller ? pKiller->entindex() : 0;
+
+	if ( pKiller && !bViaSupport )
+		SendHitMarker( pKiller, pNPC, true );
 
 	if ( pKiller && CSurvivalGameState::IsValidSlot( iKillerSlot ) )
 	{

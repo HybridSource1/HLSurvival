@@ -37,6 +37,8 @@
 //-----------------------------------------------------------------------------
 // Tuning
 //-----------------------------------------------------------------------------
+extern ConVar sv_survival_ready_to_start;
+ConVar sv_survival_ready_timeout( "sv_survival_ready_timeout", "0", FCVAR_NOTIFY, "With ready-to-start on: start anyway after this many seconds (0 = wait forever)." );
 ConVar sv_survival_start_delay( "sv_survival_start_delay", "20", FCVAR_NOTIFY, "Seconds after the first player spawns before the first buy phase ends and wave 1 starts." );
 ConVar sv_survival_buy_time( "sv_survival_buy_time", "30", FCVAR_NOTIFY, "Length of the buy phase between waves, in seconds." );
 ConVar sv_survival_gameover_time( "sv_survival_gameover_time", "20", FCVAR_NOTIFY, "Seconds the end screen stays up before the vote result is applied." );
@@ -262,6 +264,24 @@ void CSurvivalDirector::Think()
 			{
 				m_flWaitingStartTime = 0.0f;
 				pState->SetPhaseEndTime( 0.0f );
+				break;
+			}
+
+			if ( sv_survival_ready_to_start.GetBool() )
+			{
+				// Pre-match: wait until everyone has readied up (doubles as the first buy phase).
+				if ( m_flWaitingStartTime == 0.0f )
+				{
+					m_flWaitingStartTime = gpGlobals->curtime;
+					float flTimeout = sv_survival_ready_timeout.GetFloat();
+					pState->SetPhaseEndTime( flTimeout > 0.0f ? gpGlobals->curtime + flTimeout : 0.0f );
+				}
+
+				bool bTimedOut = pState->GetPhaseEndTime() > 0.0f && pState->GetPhaseTimeLeft() <= 0.0f;
+				if ( AllPlayersReady() || bTimedOut )
+				{
+					StartMatch();
+				}
 				break;
 			}
 

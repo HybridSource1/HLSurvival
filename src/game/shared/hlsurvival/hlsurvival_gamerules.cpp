@@ -30,6 +30,9 @@ extern ISoundEmitterSystemBase *soundemitterbase;
 
 REGISTER_GAMERULES_CLASS( CHLSurvivalRules );
 
+// Shared (replicated) so the HUD can show the ready-up prompt.
+ConVar sv_survival_ready_to_start( "sv_survival_ready_to_start", "1", FCVAR_NOTIFY | FCVAR_REPLICATED, "The first wave waits until every player has readied up (0 = start on a timer)." );
+
 #ifndef CLIENT_DLL
 ConVar sv_survival_primary_limit( "sv_survival_primary_limit", "0", FCVAR_NOTIFY | FCVAR_REPLICATED, "Max primary weapons a player can carry (0 = no limit, like HL2)." );
 ConVar sv_survival_friendly_fire( "sv_survival_friendly_fire", "0", FCVAR_NOTIFY | FCVAR_REPLICATED,
