@@ -63,6 +63,9 @@ private:
 	bool			SurvivalTryStartMantle( void );
 	bool			SurvivalMantleMove( void );
 	bool			SurvivalTryDoubleJump( void );
+	bool			SurvivalTryStartWallRun( void );
+	bool			SurvivalWallRunMove( void );
+	bool			SurvivalFindWall( const Vector &vecOrigin, const Vector &vecDir, Vector *pNormal );
 public:
 #endif
 

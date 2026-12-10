@@ -30,3 +30,31 @@
 	"pitch"			"110,120"
 	"wave"			"player/suit_sprint.wav"
 }
+
+// Hit feedback (Valorant-style): plays only for the shooter.
+"Player.SurvivalHit"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.5"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"98,104"
+	"wave"			"ui/buttonrollover.wav"
+}
+
+"Player.SurvivalHeadshot"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.6"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"135,140"
+	"wave"			"ui/buttonrollover.wav"
+}
+
+"Player.SurvivalKill"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.35"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"150"
+	"wave"			"buttons/blip1.wav"
+}

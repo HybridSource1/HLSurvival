@@ -18,6 +18,7 @@
 #include "survival_movement.h"
 #include "c_hl2mp_player.h"
 #include "c_basecombatweapon.h"
+#include "in_buttons.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -45,6 +46,7 @@ ConVar cl_survival_vm_bob( "cl_survival_vm_bob", "1.0", FCVAR_CHEAT, "Weapon bob
 ConVar cl_survival_vm_motion( "cl_survival_vm_motion", "1.0", FCVAR_ARCHIVE, "Weapon motion intensity: strafe tilt, jump/land, crouch (0 = off).", true, 0.0f, true, 2.0f );
 ConVar cl_survival_vm_slide_tilt( "cl_survival_vm_slide_tilt", "-45", FCVAR_ARCHIVE, "Weapon roll while sliding, degrees (negative tilts it left)." );
 ConVar cl_survival_slide_shake( "cl_survival_slide_shake", "1.0", FCVAR_ARCHIVE, "Camera and weapon rumble while sliding (0 = off).", true, 0.0f, true, 3.0f );
+ConVar cl_survival_wallrun_tilt( "cl_survival_wallrun_tilt", "12", FCVAR_ARCHIVE, "Camera tilt away from the wall while wall running, degrees." );
 ConVar cl_survival_vm_fire_kick( "cl_survival_vm_fire_kick", "1.0", FCVAR_ARCHIVE, "Random weapon kick per shot (0 = off).", true, 0.0f, true, 3.0f );
 ConVar cl_survival_vm_wallpush( "cl_survival_vm_wallpush", "1", FCVAR_ARCHIVE, "Pull the weapon back when standing close to a wall." );
 ConVar cl_survival_vm_strafe_tilt( "cl_survival_vm_strafe_tilt", "5.0", FCVAR_CHEAT, "Weapon roll when strafing, in degrees (negative flips direction)." );
@@ -275,6 +277,7 @@ static void UpdateViewState( C_BasePlayer *pPlayer, const QAngle &eyeAngles )
 }
 
 static float s_VM_SlideForCamera();
+static float s_VM_WallRunForCamera();
 
 //-----------------------------------------------------------------------------
 void SurvivalViewBob_ApplyCamera( C_BasePlayer *pPlayer, Vector &eyeOrigin, QAngle &eyeAngles )
@@ -321,6 +324,9 @@ void SurvivalViewBob_ApplyCamera( C_BasePlayer *pPlayer, Vector &eyeOrigin, QAng
 
 	// --- Strafe roll ---
 	eyeAngles[ROLL] += s_View.flRoll;
+
+	// Wall run: lean away from the wall.
+	eyeAngles[ROLL] += cl_survival_wallrun_tilt.GetFloat() * s_VM_WallRunForCamera();
 
 	// Slide: lean into it, sit lower, and rumble with the ground speed.
 	float flSlide = s_VM_SlideForCamera();
@@ -374,11 +380,15 @@ struct SurvivalVMState_t
 	float	flCrouch;			// 0..1 smoothed crouch
 	float	flSlide;			// 0..1 smoothed slide
 	float	flMantle;			// 0..1 smoothed mantle
+	float	flWallRun;			// -1..1 smoothed wall side (+ = wall on the left)
+	bool	bLastShove;
+	float	flNextShove;
 	EHANDLE	hLastWeapon;
 	int		iLastClip;
 };
 static SurvivalVMState_t s_VM;
 static float s_VM_SlideForCamera() { return s_VM.flSlide; }
+static float s_VM_WallRunForCamera() { return s_VM.flWallRun; }
 
 static void SpringStep( float &x, float &v, float flTarget, float k, float zeta, float flDt )
 {
@@ -500,6 +510,31 @@ static void UpdateViewModelState( C_BasePlayer *pPlayer, const QAngle &angles )
 	s_VM.flSlide = ApproachExp( s_VM.flSlide, bSliding ? 1.0f : 0.0f, bSliding ? 12.0f : 7.0f, flDt );
 	s_VM.flMantle = ApproachExp( s_VM.flMantle, bMantling ? 1.0f : 0.0f, bMantling ? 16.0f : 8.0f, flDt );
 
+	// Wall run: which side the wall is on (+1 left, -1 right)
+	float flWallSide = 0.0f;
+	if ( pHL2MP && pHL2MP->m_bSurvivalWallRunning )
+	{
+		Vector vecRightFlat;
+		AngleVectors( QAngle( 0, angles[YAW], 0 ), NULL, &vecRightFlat, NULL );
+		flWallSide = DotProduct( pHL2MP->m_vecSurvivalWallNormal, vecRightFlat ) > 0.0f ? 1.0f : -1.0f;
+	}
+	s_VM.flWallRun = ApproachExp( s_VM.flWallRun, flWallSide, 9.0f, flDt );
+
+	// Shove (right click): thrust the gun forward and swing it across.
+	extern ConVar sv_survival_shove;
+	bool bShove = ( pPlayer->m_nButtons & IN_ATTACK3 ) != 0 && sv_survival_shove.GetBool();
+	if ( bShove && !s_VM.bLastShove && gpGlobals->curtime >= s_VM.flNextShove )
+	{
+		s_VM.flNextShove = gpGlobals->curtime + 0.7f;
+		s_VM.posVel[0] += 75.0f;
+		s_VM.posVel[1] -= 45.0f;
+		s_VM.posVel[2] += 10.0f;
+		s_VM.angVel[2] -= 280.0f;
+		s_VM.angVel[1] += 110.0f;
+		s_VM.angVel[0] += 40.0f;
+	}
+	s_VM.bLastShove = bShove;
+
 	// Firing: every shot gets a slightly different kick so it doesn't look canned.
 	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
 	if ( pWeapon )
@@ -595,7 +630,7 @@ void SurvivalViewBob_ApplyViewModel( C_BasePlayer *pPlayer, Vector &origin, QAng
 	QAngle angPivot;
 	angPivot[PITCH] = s_VM.sway[0] * flMotionScale + 4.0f * s_VM.flSlide + 22.0f * s_VM.flMantle;
 	angPivot[YAW] = s_VM.sway[1] * flMotionScale - 6.0f * s_VM.flSlide;
-	angPivot[ROLL] = -s_VM.sway[1] * 0.3f * flMotionScale + cl_survival_vm_slide_tilt.GetFloat() * s_VM.flSlide + 10.0f * s_VM.flMantle;
+	angPivot[ROLL] = -s_VM.sway[1] * 0.3f * flMotionScale + cl_survival_vm_slide_tilt.GetFloat() * s_VM.flSlide + 10.0f * s_VM.flMantle + 10.0f * s_VM.flWallRun;
 	RotateAboutPivot( origin, angles, angPivot, Vector( 13.0f, 5.0f, -6.0f ) );
 
 	// Gun buzzes a little with the ground while sliding.

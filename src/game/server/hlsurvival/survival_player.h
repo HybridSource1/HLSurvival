@@ -58,6 +58,10 @@ private:
 	void			FinishPull( void );
 	void			ReleasePull( bool bTryGive );
 
+	// Melee shove (right click, Left 4 Dead style)
+	void			UpdateShove( void );
+	float			m_flNextShove;
+
 	EHANDLE			m_hPulling;
 	float			m_flPullStart;
 	Vector			m_vecPullStart;

@@ -14,6 +14,8 @@
 #include "hud_macros.h"
 #include "iclientmode.h"
 #include "survival_ui.h"
+#include "c_basecombatweapon.h"
+#include "engine/IEngineSound.h"
 #include <vgui_controls/Panel.h>
 #include <vgui/ISurface.h>
 
@@ -23,6 +25,7 @@
 using namespace vgui;
 
 ConVar cl_survival_hitmarker( "cl_survival_hitmarker", "1", FCVAR_ARCHIVE, "Show a hit marker when your shots land." );
+ConVar cl_survival_hitsound( "cl_survival_hitsound", "1", FCVAR_ARCHIVE, "Play a soft tick when your shots land and a chime on kills." );
 ConVar cl_survival_killmarker( "cl_survival_killmarker", "1", FCVAR_ARCHIVE, "Show a red X when you get a kill." );
 ConVar cl_survival_hitmarker_debug( "cl_survival_hitmarker_debug", "0", 0, "Print a line when a hit marker message arrives." );
 ConVar cl_survival_damage_direction( "cl_survival_damage_direction", "1", FCVAR_ARCHIVE, "Show red arcs pointing to where damage came from." );
@@ -106,6 +109,20 @@ void CHudSurvivalHitMarker::Init( void )
 void CHudSurvivalHitMarker::VidInit( void )
 {
 	m_flHitTime = m_flKillTime = -100.0f;
+	C_BaseEntity::PrecacheScriptSound( "Player.SurvivalHit" );
+	C_BaseEntity::PrecacheScriptSound( "Player.SurvivalHeadshot" );
+	C_BaseEntity::PrecacheScriptSound( "Player.SurvivalKill" );
+}
+
+static void PlayHitSound( const char *pszSound )
+{
+	static float s_flLastSound = -100.0f;
+	if ( !cl_survival_hitsound.GetBool() || gpGlobals->realtime - s_flLastSound < 0.05f )
+		return;	// shotgun pellets: one tick per blast
+	s_flLastSound = gpGlobals->realtime;
+
+	CLocalPlayerFilter filter;
+	C_BaseEntity::EmitSound( filter, SOUND_FROM_LOCAL_PLAYER, pszSound );
 }
 
 void CHudSurvivalHitMarker::ApplySchemeSettings( IScheme *pScheme )
@@ -128,11 +145,16 @@ void CHudSurvivalHitMarker::MsgFunc_SurvivalHit( bf_read &msg )
 	{
 		if ( cl_survival_killmarker.GetBool() )
 			m_flKillTime = gpGlobals->realtime;
+		PlayHitSound( "Player.SurvivalKill" );
 	}
-	else if ( cl_survival_hitmarker.GetBool() )
+	else
 	{
-		m_flHitTime = gpGlobals->realtime;
-		m_bHeadshot = ( iFlags & SURVIVAL_HIT_HEADSHOT ) != 0;
+		if ( cl_survival_hitmarker.GetBool() )
+		{
+			m_flHitTime = gpGlobals->realtime;
+			m_bHeadshot = ( iFlags & SURVIVAL_HIT_HEADSHOT ) != 0;
+		}
+		PlayHitSound( ( iFlags & SURVIVAL_HIT_HEADSHOT ) ? "Player.SurvivalHeadshot" : "Player.SurvivalHit" );
 	}
 }
 

@@ -12,6 +12,7 @@
 #include "items.h"
 #include "in_buttons.h"
 #include "survival_pickup_shared.h"
+#include "ai_basenpc.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -38,6 +39,8 @@ void CHLSurvival_Player::Spawn( void )
 	m_bSurvivalSliding = false;
 	m_bSurvivalDoubleJumped = false;
 	m_flSurvivalMantleStart = 0.0f;
+	m_bSurvivalWallRunning = false;
+	m_flNextShove = 0.0f;
 
 	// Never leave a player without a model (clients crash on a model-less player).
 	if ( !GetModelPtr() )
@@ -130,6 +133,7 @@ void CHLSurvival_Player::PreThink( void )
 	}
 
 	UpdatePickup();
+	UpdateShove();
 }
 
 int CHLSurvival_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
@@ -669,4 +673,97 @@ void CHLSurvival_Player::Precache( void )
 	PrecacheScriptSound( "Player.SurvivalSlide" );
 	PrecacheScriptSound( "Player.SurvivalMantle" );
 	PrecacheScriptSound( "Player.SurvivalDoubleJump" );
+	PrecacheScriptSound( "Weapon_Crowbar.Single" );
+	PrecacheScriptSound( "Weapon_Crowbar.Melee_Hit" );
+}
+
+//=============================================================================
+// Melee shove (Left 4 Dead style). The client sends it as IN_ATTACK3 (right
+// click is remapped in ClientModeShared::CreateMove). Knocks back and staggers
+// whatever is in front of you, with a short cooldown.
+//=============================================================================
+ConVar sv_survival_shove( "sv_survival_shove", "1", FCVAR_NOTIFY | FCVAR_REPLICATED, "Right click shoves (melee) instead of secondary fire." );
+ConVar sv_survival_shove_damage( "sv_survival_shove_damage", "12", FCVAR_NOTIFY, "Damage of a shove." );
+ConVar sv_survival_shove_range( "sv_survival_shove_range", "72", FCVAR_NOTIFY, "Reach of a shove." );
+ConVar sv_survival_shove_cooldown( "sv_survival_shove_cooldown", "0.7", FCVAR_NOTIFY | FCVAR_REPLICATED, "Seconds between shoves." );
+ConVar sv_survival_shove_force( "sv_survival_shove_force", "320", FCVAR_NOTIFY, "Knockback speed given to small enemies." );
+
+void CHLSurvival_Player::UpdateShove( void )
+{
+	if ( !sv_survival_shove.GetBool() || !( m_afButtonPressed & IN_ATTACK3 ) )
+		return;
+	if ( !IsAlive() || IsObserver() || gpGlobals->curtime < m_flNextShove )
+		return;
+	if ( HLSurvivalRules() && HLSurvivalRules()->IsPlayerDowned( this ) )
+		return;
+
+	m_flNextShove = gpGlobals->curtime + sv_survival_shove_cooldown.GetFloat();
+
+	// Don't let a gun fire in the middle of the shove.
+	if ( GetActiveWeapon() )
+		GetActiveWeapon()->m_flNextPrimaryAttack = MAX( GetActiveWeapon()->m_flNextPrimaryAttack.Get(), gpGlobals->curtime + 0.35f );
+
+	EmitSound( "Weapon_Crowbar.Single" );
+
+	Vector vecEye = EyePosition();
+	Vector vecForward;
+	EyeVectors( &vecForward );
+	float flRange = sv_survival_shove_range.GetFloat();
+
+	CBaseEntity *pList[64];
+	int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), vecEye + vecForward * ( flRange * 0.5f ), flRange * 0.75f, 0 );
+
+	bool bHitAnything = false;
+	for ( int i = 0; i < nCount; i++ )
+	{
+		CBaseEntity *pEnt = pList[i];
+		if ( !pEnt || pEnt == this || pEnt->IsPlayer() || !pEnt->IsSolid() )
+			continue;
+
+		Vector vecTo = pEnt->WorldSpaceCenter() - vecEye;
+		float flDist = vecTo.NormalizeInPlace();
+		if ( flDist > flRange + pEnt->BoundingRadius() * 0.5f || DotProduct( vecTo, vecForward ) < 0.55f )
+			continue;
+
+		trace_t tr;
+		UTIL_TraceLine( vecEye, pEnt->WorldSpaceCenter(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction < 1.0f )
+			continue;	// wall in the way
+
+		Vector vecPush = vecForward;
+		vecPush.z = 0.0f;
+		VectorNormalize( vecPush );
+
+		CAI_BaseNPC *pNPC = pEnt->MyNPCPointer();
+		if ( pNPC )
+		{
+			if ( pNPC->IRelationType( this ) == D_LI )
+				continue;	// don't shove friendlies
+
+			CTakeDamageInfo info( this, this, sv_survival_shove_damage.GetFloat(), DMG_CLUB );
+			info.SetDamagePosition( pEnt->WorldSpaceCenter() );
+			info.SetDamageForce( vecPush * 12000.0f );
+			pNPC->TakeDamage( info );
+
+			if ( pNPC->IsAlive() )
+			{
+				// Stagger: interrupt whatever it was doing and shove it back.
+				pNPC->SetSchedule( SCHED_SMALL_FLINCH );
+				pNPC->SetGroundEntity( NULL );
+				pNPC->ApplyAbsVelocityImpulse( vecPush * sv_survival_shove_force.GetFloat() + Vector( 0, 0, 120.0f ) );
+			}
+			bHitAnything = true;
+			continue;
+		}
+
+		IPhysicsObject *pPhys = pEnt->VPhysicsGetObject();
+		if ( pPhys && pPhys->IsMoveable() )
+		{
+			pPhys->ApplyForceCenter( vecPush * pPhys->GetMass() * 250.0f );
+			bHitAnything = true;
+		}
+	}
+
+	if ( bHitAnything )
+		EmitSound( "Weapon_Crowbar.Melee_Hit" );
 }

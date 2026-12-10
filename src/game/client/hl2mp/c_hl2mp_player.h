@@ -142,6 +142,10 @@ public:
 	float	m_flSurvivalMantleDuration;
 	Vector	m_vecSurvivalMantleFrom;
 	Vector	m_vecSurvivalMantleTo;
+	bool	m_bSurvivalWallRunning;
+	float	m_flSurvivalWallRunStart;
+	float	m_flSurvivalWallRunNext;
+	Vector	m_vecSurvivalWallNormal;
 
 	EHANDLE	m_hSurvivalPickup;
 	int		m_iSurvivalPickupType;

@@ -35,6 +35,7 @@ static const char *s_pszPerkNames[SURVIVAL_NUM_PERKS] =
 	"Marathon",
 	"Last Stand",
 	"Jump Kit",
+	"Wall Runner",
 };
 
 //-----------------------------------------------------------------------------

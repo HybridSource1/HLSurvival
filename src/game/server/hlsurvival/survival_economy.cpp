@@ -454,3 +454,40 @@ bool CHLSurvivalRules::ShouldSpawnAsSpectator( CHL2MP_Player *pPlayer )
 
 	return IsWaveInProgress() && !m_bInMatch[iSlot];
 }
+
+//-----------------------------------------------------------------------------
+// survival_givemoney <amount> [all | player name]   (cheat)
+//-----------------------------------------------------------------------------
+CON_COMMAND_F( survival_givemoney, "Give cash. survival_givemoney <amount> [all | player name]. Defaults to you.", FCVAR_CHEAT )
+{
+	CSurvivalGameState *pState = SurvivalGameState();
+	if ( !pState || args.ArgC() < 2 )
+	{
+		Msg( "Usage: survival_givemoney <amount> [all | player name]\n" );
+		return;
+	}
+
+	int iAmount = atoi( args[1] );
+	const char *pszWho = args.ArgC() >= 3 ? args[2] : NULL;
+
+	for ( int i = 1; i <= gpGlobals->maxClients && i < SURVIVAL_PLAYER_SLOTS; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !pPlayer )
+			continue;
+
+		bool bMatch;
+		if ( !pszWho )
+			bMatch = ( pPlayer == UTIL_GetCommandClient() ) || ( !UTIL_GetCommandClient() && i == 1 );
+		else if ( !Q_stricmp( pszWho, "all" ) )
+			bMatch = true;
+		else
+			bMatch = Q_stristr( pPlayer->GetPlayerName(), pszWho ) != NULL;
+
+		if ( !bMatch )
+			continue;
+
+		pState->SetMoney( i, MAX( 0, pState->GetMoney( i ) + iAmount ) );
+		Msg( "Gave $%d to %s (now $%d)\n", iAmount, pPlayer->GetPlayerName(), pState->GetMoney( i ) );
+	}
+}

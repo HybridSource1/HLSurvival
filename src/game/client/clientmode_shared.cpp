@@ -68,6 +68,9 @@ extern ConVar replay_rendersetting_renderglow;
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
+#ifdef HLSURVIVAL
+#include "in_buttons.h"
+#endif
 #include "tier0/memdbgon.h"
 
 #define ACHIEVEMENT_ANNOUNCEMENT_MIN_TIME 10
@@ -424,8 +427,32 @@ bool ClientModeShared::CreateMove( float flInputSampleTime, CUserCmd *cmd )
 		return true;
 
 	// Let the player at it
-	return pPlayer->CreateMove( flInputSampleTime, cmd );
+	bool bResult = pPlayer->CreateMove( flInputSampleTime, cmd );
+
+#ifdef HLSURVIVAL
+	// (in_buttons.h is included at the top for these)
+	// Left 4 Dead controls: right click (+attack2) shoves, sent as IN_ATTACK3;
+	// secondary fire (scopes, alt fire, silencers) moves to +attack3 (middle mouse).
+	extern ConVar sv_survival_shove;
+	if ( sv_survival_shove.GetBool() )
+	{
+		bool bRight = ( cmd->buttons & IN_ATTACK2 ) != 0;
+		bool bMiddle = ( cmd->buttons & IN_ATTACK3 ) != 0;
+		cmd->buttons &= ~( IN_ATTACK2 | IN_ATTACK3 );
+		if ( bRight )
+			cmd->buttons |= IN_ATTACK3;
+		if ( bMiddle )
+			cmd->buttons |= IN_ATTACK2;
+	}
+#endif
+
+	return bResult;
 }
+
+#ifdef HLSURVIVAL
+// Client copy of the replicated server cvar (defined in survival_player.cpp on the server).
+ConVar sv_survival_shove( "sv_survival_shove", "1", FCVAR_NOTIFY | FCVAR_REPLICATED, "Right click shoves (melee) instead of secondary fire." );
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 

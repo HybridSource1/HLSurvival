@@ -67,6 +67,10 @@ BEGIN_SEND_TABLE_NOBASE( CHL2MP_Player, DT_HL2MPLocalPlayerExclusive )
 	SendPropFloat( SENDINFO( m_flSurvivalMantleDuration ), -1, SPROP_NOSCALE ),
 	SendPropVector( SENDINFO( m_vecSurvivalMantleFrom ), -1, SPROP_NOSCALE ),
 	SendPropVector( SENDINFO( m_vecSurvivalMantleTo ), -1, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSurvivalWallRunning ) ),
+	SendPropFloat( SENDINFO( m_flSurvivalWallRunStart ), -1, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSurvivalWallRunNext ), -1, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSurvivalWallNormal ), -1, SPROP_NOSCALE ),
 #endif
 
 END_SEND_TABLE()
@@ -171,6 +175,10 @@ CHL2MP_Player::CHL2MP_Player() : m_PlayerAnimState( this )
 	m_flSurvivalMantleDuration = 0.0f;
 	m_vecSurvivalMantleFrom.Init();
 	m_vecSurvivalMantleTo.Init();
+	m_bSurvivalWallRunning = false;
+	m_flSurvivalWallRunStart = 0.0f;
+	m_flSurvivalWallRunNext = 0.0f;
+	m_vecSurvivalWallNormal.Init();
 #endif
 
 	m_iLastWeaponFireUsercmd = 0;

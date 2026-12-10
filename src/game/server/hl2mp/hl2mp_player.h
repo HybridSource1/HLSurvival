@@ -148,6 +148,10 @@ public:
 	CNetworkVar( float, m_flSurvivalMantleDuration );
 	CNetworkVector( m_vecSurvivalMantleFrom );
 	CNetworkVector( m_vecSurvivalMantleTo );
+	CNetworkVar( bool, m_bSurvivalWallRunning );
+	CNetworkVar( float, m_flSurvivalWallRunStart );
+	CNetworkVar( float, m_flSurvivalWallRunNext );		// cooldown
+	CNetworkVector( m_vecSurvivalWallNormal );
 
 	CNetworkHandle( CBaseEntity, m_hSurvivalPickup );	// item the player is looking at
 	CNetworkVar( int, m_iSurvivalPickupType );

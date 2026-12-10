@@ -37,6 +37,12 @@ ConVar sv_survival_mantle_height( "sv_survival_mantle_height", "76", FCVAR_REPLI
 ConVar sv_survival_mantle_time_scale( "sv_survival_mantle_time_scale", "1.0", FCVAR_REPLICATED, "Mantle duration scale." );
 ConVar sv_survival_doublejump_speed( "sv_survival_doublejump_speed", "250", FCVAR_REPLICATED, "Upward speed of the double jump." );
 ConVar sv_survival_doublejump_minspeed( "sv_survival_doublejump_minspeed", "200", FCVAR_REPLICATED, "Horizontal speed the double jump gives you toward where you're steering." );
+ConVar sv_survival_wallrun_speed( "sv_survival_wallrun_speed", "320", FCVAR_REPLICATED, "Speed along the wall while wall running." );
+ConVar sv_survival_wallrun_time( "sv_survival_wallrun_time", "1.6", FCVAR_REPLICATED, "Longest wall run, in seconds." );
+ConVar sv_survival_wallrun_minspeed( "sv_survival_wallrun_minspeed", "180", FCVAR_REPLICATED, "Speed needed to start a wall run." );
+ConVar sv_survival_wallrun_jump( "sv_survival_wallrun_jump", "270", FCVAR_REPLICATED, "Upward speed of a jump off a wall." );
+ConVar sv_survival_wallrun_push( "sv_survival_wallrun_push", "260", FCVAR_REPLICATED, "Speed away from the wall when jumping off it." );
+ConVar sv_survival_wallrun_everyone( "sv_survival_wallrun_everyone", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Give everyone wall running without the perk (testing)." );
 ConVar sv_survival_doublejump_everyone( "sv_survival_doublejump_everyone", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Give everyone double jump without the perk (testing)." );
 #endif
 
@@ -870,6 +876,133 @@ bool CHL2GameMovement::SurvivalTryDoubleJump( void )
 	return true;
 }
 
+//=============================================================================
+// Wall running (perk, Titanfall 2 style): jump at a wall at speed while
+// holding forward and you run along it with almost no gravity for a moment.
+// Jump to kick off (away and up); the double jump is refreshed.
+//=============================================================================
+bool CHL2GameMovement::SurvivalFindWall( const Vector &vecOrigin, const Vector &vecDir, Vector *pNormal )
+{
+	trace_t tr;
+	TracePlayerBBox( vecOrigin, vecOrigin + vecDir * 18.0f, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+	if ( tr.startsolid || tr.fraction >= 1.0f || fabsf( tr.plane.normal.z ) > 0.25f )
+		return false;
+	if ( tr.m_pEnt && !tr.m_pEnt->IsWorld() && tr.m_pEnt->GetMoveType() != MOVETYPE_PUSH && tr.m_pEnt->GetMoveType() != MOVETYPE_NONE )
+		return false;	// no wall running on moving props or NPCs
+	*pNormal = tr.plane.normal;
+	return true;
+}
+
+bool CHL2GameMovement::SurvivalTryStartWallRun( void )
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+	if ( player->GetGroundEntity() != NULL || p->m_bSurvivalWallRunning || gpGlobals->curtime < p->m_flSurvivalWallRunNext )
+		return false;
+	if ( !Survival_PlayerHasPerk( player, SURVIVAL_PERK_WALLRUN ) && !sv_survival_wallrun_everyone.GetBool() )
+		return false;
+	if ( mv->m_flForwardMove <= 0.0f || player->GetMoveType() != MOVETYPE_WALK || player->GetWaterLevel() >= WL_Waist || Survival_IsPlayerDowned( player ) )
+		return false;
+	if ( mv->m_vecVelocity.z < -350.0f )
+		return false;	// falling too fast to catch a wall
+
+	Vector vecVel2D( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0.0f );
+	float flSpeed = vecVel2D.Length();
+	if ( flSpeed < sv_survival_wallrun_minspeed.GetFloat() )
+		return false;
+
+	// Need some air under us so we don't catch walls while just hopping.
+	Vector vecOrigin = mv->GetAbsOrigin();
+	trace_t trGround;
+	TracePlayerBBox( vecOrigin, vecOrigin - Vector( 0, 0, 28.0f ), PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, trGround );
+	if ( trGround.fraction < 1.0f )
+		return false;
+
+	Vector vecForward, vecRight;
+	AngleVectors( QAngle( 0, mv->m_vecViewAngles[YAW], 0 ), &vecForward, &vecRight, NULL );
+
+	Vector vecNormal;
+	if ( !SurvivalFindWall( vecOrigin, vecRight, &vecNormal ) && !SurvivalFindWall( vecOrigin, -vecRight, &vecNormal ) )
+		return false;
+
+	// Must be moving along the wall, not straight into it.
+	vecVel2D /= flSpeed;
+	if ( DotProduct( vecVel2D, -vecNormal ) > 0.75f )
+		return false;
+
+	p->m_bSurvivalWallRunning = true;
+	p->m_flSurvivalWallRunStart = gpGlobals->curtime;
+	p->m_vecSurvivalWallNormal = vecNormal;
+	p->m_bSurvivalDoubleJumped = false;	// double jump refreshes on a wall
+	MoveHelper()->StartSound( vecOrigin, "Player.SurvivalMantle" );
+	return true;
+}
+
+bool CHL2GameMovement::SurvivalWallRunMove( void )
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+	if ( !p->m_bSurvivalWallRunning )
+		return false;
+
+	Vector vecOrigin = mv->GetAbsOrigin();
+	Vector vecNormal = p->m_vecSurvivalWallNormal;
+	float flElapsed = gpGlobals->curtime - p->m_flSurvivalWallRunStart;
+
+	// Direction along the wall that matches where we're going/looking.
+	Vector vecAlong = CrossProduct( vecNormal, Vector( 0, 0, 1 ) );
+	vecAlong.z = 0.0f;
+	VectorNormalize( vecAlong );
+	Vector vecForward;
+	AngleVectors( QAngle( 0, mv->m_vecViewAngles[YAW], 0 ), &vecForward );
+	if ( DotProduct( vecAlong, vecForward ) < 0.0f )
+		vecAlong = -vecAlong;
+
+	Vector vecWallNormal;
+	bool bStillOnWall = SurvivalFindWall( vecOrigin, -vecNormal, &vecWallNormal );
+
+	bool bEnd = !bStillOnWall || player->GetGroundEntity() != NULL || mv->m_flForwardMove <= 0.0f ||
+		flElapsed > sv_survival_wallrun_time.GetFloat() || DotProduct( vecForward, vecNormal ) > 0.6f ||
+		player->GetMoveType() != MOVETYPE_WALK || Survival_IsPlayerDowned( player );
+
+	// Kick off the wall
+	if ( !bEnd && ( mv->m_nButtons & IN_JUMP ) && !( mv->m_nOldButtons & IN_JUMP ) )
+	{
+		float flSpeed = MAX( Vector( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0 ).Length(), sv_survival_wallrun_speed.GetFloat() );
+		mv->m_vecVelocity = vecAlong * flSpeed * 0.85f + vecNormal * sv_survival_wallrun_push.GetFloat();
+		mv->m_vecVelocity.z = sv_survival_wallrun_jump.GetFloat();
+		mv->m_nOldButtons |= IN_JUMP;
+		p->m_bSurvivalWallRunning = false;
+		p->m_flSurvivalWallRunNext = gpGlobals->curtime + 0.25f;
+		MoveHelper()->StartSound( vecOrigin, "Player.SurvivalDoubleJump" );
+		SetGroundEntity( NULL );
+		return false;	// let the normal air move carry the jump this tick
+	}
+
+	if ( bEnd )
+	{
+		p->m_bSurvivalWallRunning = false;
+		p->m_flSurvivalWallRunNext = gpGlobals->curtime + 0.35f;
+		return false;
+	}
+
+	if ( bStillOnWall )
+		p->m_vecSurvivalWallNormal = vecWallNormal;
+
+	// Run along the wall: hold speed, float at first then slowly sink.
+	float flSpeed = Vector( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0 ).Length();
+	float flTarget = sv_survival_wallrun_speed.GetFloat();
+	flSpeed += ( flTarget - flSpeed ) * MIN( 1.0f, 6.0f * gpGlobals->frametime );
+	float flFrac = clamp( flElapsed / MAX( 0.1f, sv_survival_wallrun_time.GetFloat() ), 0.0f, 1.0f );
+	float flVertical = Lerp( flFrac * flFrac, 40.0f, -220.0f );
+
+	mv->m_vecVelocity = vecAlong * flSpeed - vecNormal * 30.0f;	// press into the wall to stay on it
+	mv->m_vecVelocity.z = flVertical;
+
+	TryPlayerMove();
+	CategorizePosition();
+	mv->m_nOldButtons = mv->m_nButtons;
+	return true;
+}
+
 void CHL2GameMovement::FullWalkMove()
 {
 	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
@@ -879,6 +1012,14 @@ void CHL2GameMovement::FullWalkMove()
 
 	if ( player->GetGroundEntity() != NULL )
 		p->m_bSurvivalDoubleJumped = false;
+
+	if ( SurvivalWallRunMove() )
+		return;
+	if ( SurvivalTryStartWallRun() )
+	{
+		SurvivalWallRunMove();
+		return;
+	}
 
 	if ( SurvivalTryStartMantle() )
 	{

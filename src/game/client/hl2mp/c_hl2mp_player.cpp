@@ -50,6 +50,10 @@ BEGIN_RECV_TABLE_NOBASE( C_HL2MP_Player, DT_HL2MPLocalPlayerExclusive )
 	RecvPropFloat( RECVINFO( m_flSurvivalMantleDuration ) ),
 	RecvPropVector( RECVINFO( m_vecSurvivalMantleFrom ) ),
 	RecvPropVector( RECVINFO( m_vecSurvivalMantleTo ) ),
+	RecvPropBool( RECVINFO( m_bSurvivalWallRunning ) ),
+	RecvPropFloat( RECVINFO( m_flSurvivalWallRunStart ) ),
+	RecvPropFloat( RECVINFO( m_flSurvivalWallRunNext ) ),
+	RecvPropVector( RECVINFO( m_vecSurvivalWallNormal ) ),
 #endif
 END_RECV_TABLE()
 
@@ -88,6 +92,10 @@ BEGIN_PREDICTION_DATA( C_HL2MP_Player )
 	DEFINE_PRED_FIELD( m_flSurvivalMantleDuration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_vecSurvivalMantleFrom, FIELD_VECTOR, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_vecSurvivalMantleTo, FIELD_VECTOR, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bSurvivalWallRunning, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flSurvivalWallRunStart, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flSurvivalWallRunNext, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_vecSurvivalWallNormal, FIELD_VECTOR, FTYPEDESC_INSENDTABLE ),
 #endif
 
 	// misyl: Ammo is server side entities in HL2MP. Not catastrophic to error about.
@@ -146,6 +154,10 @@ C_HL2MP_Player::C_HL2MP_Player() : m_PlayerAnimState( this ), m_iv_angEyeAngles(
 	m_flSurvivalMantleDuration = 0.0f;
 	m_vecSurvivalMantleFrom.Init();
 	m_vecSurvivalMantleTo.Init();
+	m_bSurvivalWallRunning = false;
+	m_flSurvivalWallRunStart = 0.0f;
+	m_flSurvivalWallRunNext = 0.0f;
+	m_vecSurvivalWallNormal.Init();
 #endif
 
 	AddVar( &m_angEyeAngles, &m_iv_angEyeAngles, LATCH_SIMULATION_VAR );
