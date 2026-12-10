@@ -65,7 +65,7 @@ private:
 	bool			SurvivalTryDoubleJump( void );
 	bool			SurvivalTryStartWallRun( void );
 	bool			SurvivalWallRunMove( void );
-	bool			SurvivalFindWall( const Vector &vecOrigin, const Vector &vecDir, Vector *pNormal );
+	bool			SurvivalFindWall( const Vector &vecOrigin, const Vector &vecDir, Vector *pNormal, trace_t *pTrace = NULL );
 public:
 #endif
 
