@@ -99,9 +99,14 @@ static void SendHitMarker( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, bool bKill )
 		iFlags |= SURVIVAL_HIT_HEADSHOT;
 
 	CSingleUserRecipientFilter filter( pPlayer );
+	filter.MakeReliable();	// unreliable user messages sent mid-tick can be dropped
 	UserMessageBegin( filter, "SurvivalHit" );
 		WRITE_BYTE( iFlags );
 	MessageEnd();
+
+	extern ConVar sv_survival_debug;
+	if ( sv_survival_debug.GetBool() )
+		Msg( "[Survival] hit marker -> %s (flags %d)\n", pPlayer->GetPlayerName(), iFlags );
 }
 
 void CHLSurvivalRules::OnNPCDamaged( CAI_BaseNPC *pNPC, const CTakeDamageInfo &info )

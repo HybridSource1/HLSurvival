@@ -24,6 +24,7 @@ using namespace vgui;
 
 ConVar cl_survival_hitmarker( "cl_survival_hitmarker", "1", FCVAR_ARCHIVE, "Show a hit marker when your shots land." );
 ConVar cl_survival_killmarker( "cl_survival_killmarker", "1", FCVAR_ARCHIVE, "Show a red X when you get a kill." );
+ConVar cl_survival_hitmarker_debug( "cl_survival_hitmarker_debug", "0", 0, "Print a line when a hit marker message arrives." );
 ConVar cl_survival_damage_direction( "cl_survival_damage_direction", "1", FCVAR_ARCHIVE, "Show red arcs pointing to where damage came from." );
 
 #define SURVIVAL_HIT_KILL		1
@@ -121,14 +122,16 @@ void CHudSurvivalHitMarker::ApplySchemeSettings( IScheme *pScheme )
 void CHudSurvivalHitMarker::MsgFunc_SurvivalHit( bf_read &msg )
 {
 	int iFlags = msg.ReadByte();
+	if ( cl_survival_hitmarker_debug.GetBool() )
+		Msg( "[Survival] hit marker received (flags %d)\n", iFlags );
 	if ( iFlags & SURVIVAL_HIT_KILL )
 	{
 		if ( cl_survival_killmarker.GetBool() )
-			m_flKillTime = gpGlobals->curtime;
+			m_flKillTime = gpGlobals->realtime;
 	}
 	else if ( cl_survival_hitmarker.GetBool() )
 	{
-		m_flHitTime = gpGlobals->curtime;
+		m_flHitTime = gpGlobals->realtime;
 		m_bHeadshot = ( iFlags & SURVIVAL_HIT_HEADSHOT ) != 0;
 	}
 }
@@ -137,7 +140,7 @@ bool CHudSurvivalHitMarker::ShouldDraw( void )
 {
 	if ( !CHudElement::ShouldDraw() )
 		return false;
-	float t = gpGlobals->curtime;
+	float t = gpGlobals->realtime;
 	return ( t - m_flHitTime < HIT_DURATION ) || ( t - m_flKillTime < KILL_DURATION );
 }
 
@@ -166,7 +169,7 @@ void CHudSurvivalHitMarker::Paint( void )
 	GetSize( w, h );
 	int cx = w / 2, cy = h / 2;
 	float flRes = h / 1080.0f;
-	float t = gpGlobals->curtime;
+	float t = gpGlobals->realtime;
 
 	float flKillAge = t - m_flKillTime;
 	if ( flKillAge < KILL_DURATION )
