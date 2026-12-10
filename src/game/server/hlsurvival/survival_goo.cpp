@@ -49,6 +49,9 @@ private:
 	static CSurvivalGoo *CreateBlob( const Vector &vecPos, CBaseEntity *pParent, int iMode );
 
 	void			AddSphere( const Vector &vecWorldPos, float flRadius );
+	void			AddGoo( const Vector &vecWorldPos, float flRadius );
+	bool			AbsorbBlob( CSurvivalGoo *pOther );
+	float			DistanceToSurface( const Vector &vecWorldPos, int *pNearest );
 	void			UpdateBounds( void );
 	void			StartDissolve( void );
 	bool			IsOverlappingCharacter( void );
@@ -80,7 +83,7 @@ END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CSurvivalGoo, DT_SurvivalGoo )
 	SendPropInt( SENDINFO( m_iMode ), 2, SPROP_UNSIGNED ),
-	SendPropInt( SENDINFO( m_nSpheres ), 4, SPROP_UNSIGNED ),
+	SendPropInt( SENDINFO( m_nSpheres ), 5, SPROP_UNSIGNED ),
 	SendPropArray3( SENDINFO_ARRAY3( m_vecSphere ), SendPropVector( SENDINFO_ARRAY( m_vecSphere ), -1, SPROP_NOSCALE ) ),
 	SendPropArray3( SENDINFO_ARRAY3( m_flRadius ), SendPropFloat( SENDINFO_ARRAY( m_flRadius ), 10, SPROP_ROUNDDOWN, 0.0f, 64.0f ) ),
 	SendPropArray3( SENDINFO_ARRAY3( m_flSphereTime ), SendPropFloat( SENDINFO_ARRAY( m_flSphereTime ), -1, SPROP_NOSCALE ) ),
@@ -170,8 +173,20 @@ void CSurvivalGoo::ProjectileTouch( CBaseEntity *pOther )
 		VectorNormalize( vecNormal );
 	}
 
+	CSurvivalGoo *pHitGoo = dynamic_cast<CSurvivalGoo *>( pOther );
 	CAI_BaseNPC *pNPC = pOther->MyNPCPointer();
-	if ( pNPC && pNPC->IsAlive() )
+	if ( pHitGoo && pHitGoo->m_iMode == SURVIVAL_GOO_STUCK && pHitGoo->m_flDissolveStart == 0.0f )
+	{
+		// Goo on goo: the lump grows where it was hit.
+		pHitGoo->AddGoo( vecPos, sv_survival_goo_radius.GetFloat() * RandomFloat( 0.85f, 1.15f ) );
+		pHitGoo->m_flDieTime = gpGlobals->curtime + sv_survival_goo_lifetime.GetFloat();
+		pHitGoo->EmitSound( "SurvivalGoo.Splat" );
+	}
+	else if ( pHitGoo )
+	{
+		// shell or melting goo: just splat
+	}
+	else if ( pNPC && pNPC->IsAlive() )
 	{
 		GooNPC( pNPC, vecPos );
 	}
@@ -260,25 +275,26 @@ void CSurvivalGoo::Splat( const Vector &vecPos, const Vector &vecNormal, CBaseEn
 	float flRadius = sv_survival_goo_radius.GetFloat() * RandomFloat( 0.85f, 1.15f );
 	Vector vecCenter = vecPos + vecNormal * ( flRadius * 0.25f );	// mostly sitting on the surface
 
-	// Join a nearby blob on the same surface so globs build up into one lump.
+	// Join nearby goo on the same surface so globs build up into one lump,
+	// and fuse any separate lumps this glob bridges.
 	CBaseEntity *pParent = ( pSurface && !pSurface->IsWorld() ) ? pSurface : NULL;
+	float flReach = flRadius * 3.2f;
+	CUtlVector<CSurvivalGoo *> touching;
 	CSurvivalGoo *pBest = NULL;
-	float flBest = flRadius * 2.2f;
+	float flBest = FLT_MAX;
 	for ( int i = 0; i < s_StuckBlobs.Count(); i++ )
 	{
 		CSurvivalGoo *pBlob = s_StuckBlobs[i];
 		if ( !pBlob || pBlob->m_flDissolveStart > 0.0f || pBlob->GetMoveParent() != pParent )
 			continue;
-		for ( int j = 0; j < pBlob->m_nSpheres; j++ )
+		float d = pBlob->DistanceToSurface( vecCenter, NULL );
+		if ( d > flReach )
+			continue;
+		touching.AddToTail( pBlob );
+		if ( d < flBest )
 		{
-			Vector vecSphereWorld;
-			pBlob->EntityToWorldSpace( pBlob->m_vecSphere[j], &vecSphereWorld );
-			float d = ( vecSphereWorld - vecCenter ).Length();
-			if ( d < flBest )
-			{
-				flBest = d;
-				pBest = pBlob;
-			}
+			flBest = d;
+			pBest = pBlob;
 		}
 	}
 
@@ -303,10 +319,87 @@ void CSurvivalGoo::Splat( const Vector &vecPos, const Vector &vecNormal, CBaseEn
 	else
 	{
 		pBest->m_flDieTime = gpGlobals->curtime + sv_survival_goo_lifetime.GetFloat();	// fresh goo keeps it around
+		for ( int i = 0; i < touching.Count(); i++ )
+		{
+			if ( touching[i] != pBest )
+				pBest->AbsorbBlob( touching[i] );
+		}
 	}
 
-	pBest->AddSphere( vecCenter, flRadius );
+	pBest->AddGoo( vecCenter, flRadius );
 	pBest->EmitSound( "SurvivalGoo.Splat" );
+}
+
+// Distance from a point to the blob's surface (approximate: nearest sphere edge).
+float CSurvivalGoo::DistanceToSurface( const Vector &vecWorldPos, int *pNearest )
+{
+	Vector vecLocal;
+	WorldToEntitySpace( vecWorldPos, &vecLocal );
+	float flBest = FLT_MAX;
+	int iBest = -1;
+	for ( int i = 0; i < m_nSpheres; i++ )
+	{
+		float d = ( m_vecSphere[i] - vecLocal ).Length() - m_flRadius[i];
+		if ( d < flBest ) { flBest = d; iBest = i; }
+	}
+	if ( pNearest )
+		*pNearest = iBest;
+	return flBest;
+}
+
+// Add goo at a point: lands inside/right on an existing sphere -> that sphere
+// swells (volumes add); otherwise a new sphere that blends into the lump.
+void CSurvivalGoo::AddGoo( const Vector &vecWorldPos, float flRadius )
+{
+	int iNearest;
+	float flDist = DistanceToSurface( vecWorldPos, &iNearest );
+	if ( iNearest >= 0 && ( flDist < -m_flRadius[iNearest] * 0.35f || m_nSpheres >= SURVIVAL_GOO_MAX_SPHERES ) )
+	{
+		float r = m_flRadius[iNearest];
+		float flNew = powf( r * r * r + flRadius * flRadius * flRadius * 0.7f, 1.0f / 3.0f );
+		// Grow toward where it was hit a little, so the lump creeps outward.
+		Vector vecLocal;
+		WorldToEntitySpace( vecWorldPos, &vecLocal );
+		m_vecSphere.Set( iNearest, m_vecSphere[iNearest] + ( vecLocal - m_vecSphere[iNearest] ) * 0.2f );
+		m_flRadius.Set( iNearest, MIN( flNew, 42.0f ) );
+		m_flSphereTime.Set( iNearest, gpGlobals->curtime - SURVIVAL_GOO_GROW_TIME * 0.5f );	// a quick wobble, not a full regrow
+		UpdateBounds();
+		return;
+	}
+	AddSphere( vecWorldPos, flRadius );
+}
+
+// Pull another lump's spheres into this one (if they fit) and remove it.
+bool CSurvivalGoo::AbsorbBlob( CSurvivalGoo *pOther )
+{
+	if ( !pOther || pOther == this || pOther->m_flDissolveStart > 0.0f )
+		return false;
+	if ( m_nSpheres + pOther->m_nSpheres > SURVIVAL_GOO_MAX_SPHERES )
+		return false;
+
+	for ( int i = 0; i < pOther->m_nSpheres; i++ )
+	{
+		Vector vecWorld;
+		pOther->EntityToWorldSpace( pOther->m_vecSphere[i], &vecWorld );
+		Vector vecLocal;
+		WorldToEntitySpace( vecWorld, &vecLocal );
+		int j = m_nSpheres;
+		m_vecSphere.Set( j, vecLocal );
+		m_flRadius.Set( j, pOther->m_flRadius[i] );
+		m_flSphereTime.Set( j, gpGlobals->curtime - SURVIVAL_GOO_GROW_TIME * 2.0f );	// already full size
+		m_nSpheres = j + 1;
+	}
+	if ( pOther->m_bSolid )
+	{
+		RemoveSolidFlags( FSOLID_NOT_SOLID );
+		m_bSolid = true;
+	}
+	UpdateBounds();
+
+	s_StuckBlobs.FindAndRemove( pOther );
+	pOther->m_nSpheres = 0;
+	UTIL_Remove( pOther );
+	return true;
 }
 
 bool CSurvivalGoo::IsOverlappingCharacter( void )

@@ -212,7 +212,7 @@ void C_SurvivalGoo::EmitTriangle( const Vector &a, const Vector &b, const Vector
 	// Orient outward: compare the face normal with the field normal at the centre.
 	Vector vecFace = CrossProduct( b - a, c - a );
 	Vector vecOut = FieldNormal( ( a + b + c ) / 3.0f, pRadii2 );
-	bool bFlip = DotProduct( vecFace, vecOut ) < 0.0f;
+	bool bFlip = DotProduct( vecFace, vecOut ) > 0.0f;	// Source wants clockwise front faces
 
 	const Vector *pts[3] = { &a, bFlip ? &c : &b, bFlip ? &b : &c };
 	for ( int i = 0; i < 3; i++ )

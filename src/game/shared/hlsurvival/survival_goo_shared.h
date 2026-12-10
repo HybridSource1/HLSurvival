@@ -10,7 +10,7 @@
 #define SURVIVAL_GOO_SHARED_H
 #pragma once
 
-#define SURVIVAL_GOO_MAX_SPHERES	10
+#define SURVIVAL_GOO_MAX_SPHERES	16
 
 enum SurvivalGooMode_t
 {
