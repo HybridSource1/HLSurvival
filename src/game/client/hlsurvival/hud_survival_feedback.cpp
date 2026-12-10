@@ -351,3 +351,95 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudSurvivalDamageDir );
+
+//=============================================================================
+// Slide overlay: darkened screen edges and faint speed streaks while sliding,
+// so a slide is obvious at a glance.
+//=============================================================================
+#include "c_hl2mp_player.h"
+
+ConVar cl_survival_slide_overlay( "cl_survival_slide_overlay", "1", FCVAR_ARCHIVE, "Darken the screen edges and show speed streaks while sliding." );
+
+class CHudSurvivalSlideFX : public CHudElement, public Panel
+{
+	DECLARE_CLASS_SIMPLE( CHudSurvivalSlideFX, Panel );
+
+public:
+	CHudSurvivalSlideFX( const char *pElementName ) : CHudElement( pElementName ), BaseClass( NULL, "HudSurvivalSlideFX" )
+	{
+		SetParent( g_pClientMode->GetViewport() );
+		SetHiddenBits( HIDEHUD_PLAYERDEAD );
+		m_flBlend = 0.0f;
+	}
+
+	virtual void ApplySchemeSettings( IScheme *pScheme )
+	{
+		BaseClass::ApplySchemeSettings( pScheme );
+		SetPaintBackgroundEnabled( false );
+		SetMouseInputEnabled( false );
+		SetKeyBoardInputEnabled( false );
+		int w, h;
+		surface()->GetScreenSize( w, h );
+		SetBounds( 0, 0, w, h );
+	}
+
+	virtual bool ShouldDraw( void )
+	{
+		if ( !cl_survival_slide_overlay.GetBool() || !CHudElement::ShouldDraw() )
+		{
+			m_flBlend = 0.0f;
+			return false;
+		}
+
+		C_HL2MP_Player *pPlayer = dynamic_cast<C_HL2MP_Player *>( C_BasePlayer::GetLocalPlayer() );
+		bool bSliding = pPlayer && pPlayer->IsAlive() && pPlayer->m_bSurvivalSliding;
+		float flDt = clamp( gpGlobals->frametime, 0.0f, 0.1f );
+		float flTarget = bSliding ? 1.0f : 0.0f;
+		m_flBlend += ( flTarget - m_flBlend ) * ( 1.0f - expf( -( bSliding ? 14.0f : 6.0f ) * flDt ) );
+		return m_flBlend > 0.01f;
+	}
+
+	virtual void Paint( void )
+	{
+		int w, h;
+		GetSize( w, h );
+		float b = m_flBlend;
+
+		// Edge vignette
+		int iEdgeX = (int)( w * 0.16f );
+		int iEdgeY = (int)( h * 0.14f );
+		int a = (int)( 150 * b );
+		surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
+		surface()->DrawFilledRectFade( 0, 0, iEdgeX, h, a, 0, true );
+		surface()->DrawFilledRectFade( w - iEdgeX, 0, w, h, 0, a, true );
+		surface()->DrawFilledRectFade( 0, 0, w, iEdgeY, a / 2, 0, false );
+		surface()->DrawFilledRectFade( 0, h - iEdgeY, w, h, 0, a, false );
+
+		// Speed streaks rushing outward along the sides
+		float t = gpGlobals->curtime;
+		float flRes = h / 1080.0f;
+		for ( int i = 0; i < 14; i++ )
+		{
+			float flSeed = i * 12.9898f;
+			float flY = fmodf( sinf( flSeed ) * 43758.5453f, 1.0f );
+			if ( flY < 0.0f ) flY += 1.0f;
+			float flPhase = fmodf( t * ( 2.2f + 0.15f * ( i % 5 ) ) + i * 0.37f, 1.0f );
+			float flLen = ( 60.0f + 50.0f * ( i % 3 ) ) * flRes;
+			int iy = (int)( h * ( 0.18f + 0.64f * flY ) );
+			int iAlpha = (int)( 55 * b * sinf( flPhase * M_PI ) );
+			int iThick = MAX( 1, (int)( 2.0f * flRes ) );
+			surface()->DrawSetColor( Color( 255, 255, 255, iAlpha ) );
+
+			// left side moves left, right side moves right
+			bool bLeft = ( i & 1 ) == 0;
+			float flStart = Lerp( flPhase, w * 0.20f, w * 0.0f );
+			int x0 = bLeft ? (int)flStart - (int)flLen : w - (int)flStart;
+			surface()->DrawFilledRect( x0, iy, x0 + (int)flLen, iy + iThick );
+		}
+	}
+
+private:
+	float m_flBlend;
+};
+
+DECLARE_HUDELEMENT( CHudSurvivalSlideFX );

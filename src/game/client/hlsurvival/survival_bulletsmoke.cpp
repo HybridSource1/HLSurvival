@@ -14,7 +14,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar cl_survival_bullet_smoke( "cl_survival_bullet_smoke", "1", FCVAR_ARCHIVE, "Smoke trails along player bullet paths." );
-ConVar cl_survival_bullet_smoke_alpha( "cl_survival_bullet_smoke_alpha", "26", FCVAR_ARCHIVE, "Opacity of bullet smoke (0-255).", true, 0.0f, true, 255.0f );
+ConVar cl_survival_bullet_smoke_alpha( "cl_survival_bullet_smoke_alpha", "45", FCVAR_ARCHIVE, "Opacity of bullet smoke (0-255).", true, 0.0f, true, 255.0f );
 
 void Survival_BulletSmoke( C_BaseEntity *pShooter, const Vector &vecSrc, const Vector &vecEnd, int iShots )
 {
@@ -56,8 +56,8 @@ void Survival_BulletSmoke( C_BaseEntity *pShooter, const Vector &vecSrc, const V
 
 	// Fewer, fainter puffs per pellet for shotguns.
 	float flPelletScale = 1.0f / sqrtf( (float)MAX( 1, iShots ) );
-	float flSpacing = 26.0f / flPelletScale;
-	int nPuffs = clamp( (int)( flTrailLength / flSpacing ), 2, 48 );
+	float flSpacing = 20.0f / flPelletScale;
+	int nPuffs = clamp( (int)( flTrailLength / flSpacing ), 2, 64 );
 	int iBaseAlpha = (int)( cl_survival_bullet_smoke_alpha.GetFloat() * Lerp( flPelletScale, 0.6f, 1.0f ) );
 
 	for ( int i = 0; i < nPuffs; i++ )
@@ -72,13 +72,13 @@ void Survival_BulletSmoke( C_BaseEntity *pShooter, const Vector &vecSrc, const V
 		// Thicker and longer-lived near the gun, thinner downrange.
 		float flNear = 1.0f - t;
 		p->m_flLifetime = 0.0f;
-		p->m_flDieTime = RandomFloat( 0.7f, 1.3f ) + 0.4f * flNear;
+		p->m_flDieTime = RandomFloat( 1.0f, 1.6f ) + 0.5f * flNear;
 		p->m_vecVelocity = RandomVector( -4.0f, 4.0f ) + Vector( 0, 0, RandomFloat( 2.0f, 7.0f ) );
 		p->m_uchColor[0] = p->m_uchColor[1] = p->m_uchColor[2] = (unsigned char)RandomInt( 170, 205 );
 		p->m_uchStartAlpha = (unsigned char)clamp( (int)( iBaseAlpha * ( 0.55f + 0.45f * flNear ) ), 0, 255 );
 		p->m_uchEndAlpha = 0;
-		p->m_uchStartSize = (unsigned char)RandomInt( 1, 3 );
-		p->m_uchEndSize = (unsigned char)RandomInt( 8, 14 );
+		p->m_uchStartSize = (unsigned char)RandomInt( 2, 4 );
+		p->m_uchEndSize = (unsigned char)RandomInt( 12, 20 );
 		p->m_flRoll = RandomFloat( 0.0f, 360.0f );
 		p->m_flRollDelta = RandomFloat( -0.6f, 0.6f );
 	}

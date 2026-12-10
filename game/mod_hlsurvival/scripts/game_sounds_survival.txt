@@ -2,10 +2,15 @@
 "Player.SurvivalSlide"
 {
 	"channel"		"CHAN_BODY"
-	"volume"		"0.55"
-	"soundlevel"	"SNDLVL_70dB"
-	"pitch"			"90,105"
-	"wave"			"physics/body/body_medium_impact_soft5.wav"
+	"volume"		"0.8"
+	"soundlevel"	"SNDLVL_75dB"
+	"pitch"			"85,100"
+	"rndwave"
+	{
+		"wave"	"physics/body/body_medium_impact_hard1.wav"
+		"wave"	"physics/body/body_medium_impact_hard2.wav"
+		"wave"	"physics/body/body_medium_impact_hard3.wav"
+	}
 }
 
 "Player.SurvivalMantle"
