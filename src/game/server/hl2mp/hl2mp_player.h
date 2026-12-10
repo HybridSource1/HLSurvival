@@ -139,6 +139,16 @@ public:
 	// Tracks our ragdoll entity.
 	CNetworkHandle( CBaseEntity, m_hRagdoll );	// networked entity handle 
 #ifdef HLSURVIVAL
+	// Movement abilities (predicted; see hl_gamemovement.cpp)
+	CNetworkVar( bool, m_bSurvivalSliding );
+	CNetworkVar( float, m_flSurvivalSlideStart );
+	CNetworkVar( float, m_flSurvivalSlideNext );		// slide cooldown
+	CNetworkVar( bool, m_bSurvivalDoubleJumped );
+	CNetworkVar( float, m_flSurvivalMantleStart );		// 0 = not mantling
+	CNetworkVar( float, m_flSurvivalMantleDuration );
+	CNetworkVector( m_vecSurvivalMantleFrom );
+	CNetworkVector( m_vecSurvivalMantleTo );
+
 	CNetworkHandle( CBaseEntity, m_hSurvivalPickup );	// item the player is looking at
 	CNetworkVar( int, m_iSurvivalPickupType );
 #endif

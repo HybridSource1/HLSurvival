@@ -58,6 +58,17 @@ BEGIN_SEND_TABLE_NOBASE( CHL2MP_Player, DT_HL2MPLocalPlayerExclusive )
 	SendPropFloat( SENDINFO_VECTORELEM(m_angEyeAngles, 0), 8, SPROP_CHANGES_OFTEN, -90.0f, 90.0f ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angEyeAngles, 1), 10, SPROP_CHANGES_OFTEN ),
 
+#ifdef HLSURVIVAL
+	SendPropBool( SENDINFO( m_bSurvivalSliding ) ),
+	SendPropFloat( SENDINFO( m_flSurvivalSlideStart ), -1, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSurvivalSlideNext ), -1, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSurvivalDoubleJumped ) ),
+	SendPropFloat( SENDINFO( m_flSurvivalMantleStart ), -1, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSurvivalMantleDuration ), -1, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSurvivalMantleFrom ), -1, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSurvivalMantleTo ), -1, SPROP_NOSCALE ),
+#endif
+
 END_SEND_TABLE()
 
 // all players except the local player
@@ -150,6 +161,17 @@ const char *g_ppszRandomCombineModels[] =
 CHL2MP_Player::CHL2MP_Player() : m_PlayerAnimState( this )
 {
 	m_angEyeAngles.Init();
+
+#ifdef HLSURVIVAL
+	m_bSurvivalSliding = false;
+	m_flSurvivalSlideStart = 0.0f;
+	m_flSurvivalSlideNext = 0.0f;
+	m_bSurvivalDoubleJumped = false;
+	m_flSurvivalMantleStart = 0.0f;
+	m_flSurvivalMantleDuration = 0.0f;
+	m_vecSurvivalMantleFrom.Init();
+	m_vecSurvivalMantleTo.Init();
+#endif
 
 	m_iLastWeaponFireUsercmd = 0;
 

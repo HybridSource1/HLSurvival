@@ -55,6 +55,15 @@ public:
 	virtual void	Accelerate( Vector& wishdir, float wishspeed, float accel ) OVERRIDE;
 	virtual void	AirAccelerate( Vector& wishdir, float wishspeed, float accel ) OVERRIDE;
 	virtual bool	CheckJumpButton( void ) OVERRIDE;
+	virtual void	FullWalkMove() OVERRIDE;
+
+private:
+	// Slide, mantle and double jump (state lives on the player, predicted)
+	void			SurvivalUpdateSlide( void );
+	bool			SurvivalTryStartMantle( void );
+	bool			SurvivalMantleMove( void );
+	bool			SurvivalTryDoubleJump( void );
+public:
 #endif
 
 private:

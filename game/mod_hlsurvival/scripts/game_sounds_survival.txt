@@ -1,0 +1,27 @@
+// HL Survival movement sounds (slide, mantle, double jump). Uses stock HL2 waves.
+"Player.SurvivalSlide"
+{
+	"channel"		"CHAN_BODY"
+	"volume"		"0.55"
+	"soundlevel"	"SNDLVL_70dB"
+	"pitch"			"90,105"
+	"wave"			"physics/body/body_medium_impact_soft5.wav"
+}
+
+"Player.SurvivalMantle"
+{
+	"channel"		"CHAN_BODY"
+	"volume"		"0.5"
+	"soundlevel"	"SNDLVL_70dB"
+	"pitch"			"95,110"
+	"wave"			"physics/body/body_medium_impact_soft2.wav"
+}
+
+"Player.SurvivalDoubleJump"
+{
+	"channel"		"CHAN_BODY"
+	"volume"		"0.6"
+	"soundlevel"	"SNDLVL_70dB"
+	"pitch"			"110,120"
+	"wave"			"player/suit_sprint.wav"
+}

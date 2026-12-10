@@ -55,6 +55,7 @@ static const SurvivalShopItem_t s_ShopItems[] =
 	{ "perk_fast_revive",		"Medic (revive 2x faster)",			SURVIVAL_SHOP_PERK,	E,	1500,	0,		SURVIVAL_GIVE_PERK,			"",						SURVIVAL_PERK_FAST_REVIVE,		false },
 	{ "perk_stamina",			"Marathon (better sprint)",			SURVIVAL_SHOP_PERK,	E,	1000,	0,		SURVIVAL_GIVE_PERK,			"",						SURVIVAL_PERK_STAMINA,			false },
 	{ "perk_last_stand",		"Last Stand (self-revive)",			SURVIVAL_SHOP_PERK,	E,	2500,	5,		SURVIVAL_GIVE_PERK,			"",						SURVIVAL_PERK_LAST_STAND,		false },
+	{ "perk_double_jump",		"Jump Kit (double jump)",			SURVIVAL_SHOP_PERK,	E,	2000,	0,		SURVIVAL_GIVE_PERK,			"",						SURVIVAL_PERK_DOUBLE_JUMP,		false },
 
 	// Air support
 	{ "sentry",					"Sentry Gun",				SURVIVAL_SHOP_AIRSUPPORT,	A,		1500,	0,		SURVIVAL_GIVE_SENTRY,		"npc_turret_floor",		1,								false },

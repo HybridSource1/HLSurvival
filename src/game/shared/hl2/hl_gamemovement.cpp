@@ -23,6 +23,23 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef HLSURVIVAL
+ConVar sv_survival_slide( "sv_survival_slide", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Crouch while sprinting to slide." );
+ConVar sv_survival_slide_minspeed( "sv_survival_slide_minspeed", "230", FCVAR_REPLICATED, "Speed needed to start a slide." );
+ConVar sv_survival_slide_endspeed( "sv_survival_slide_endspeed", "140", FCVAR_REPLICATED, "A slide ends below this speed." );
+ConVar sv_survival_slide_boost( "sv_survival_slide_boost", "90", FCVAR_REPLICATED, "Speed added when a slide starts." );
+ConVar sv_survival_slide_maxspeed( "sv_survival_slide_maxspeed", "440", FCVAR_REPLICATED, "Speed cap for the slide boost." );
+ConVar sv_survival_slide_friction( "sv_survival_slide_friction", "0.22", FCVAR_REPLICATED, "Ground friction scale while sliding." );
+ConVar sv_survival_slide_maxtime( "sv_survival_slide_maxtime", "1.1", FCVAR_REPLICATED, "Longest a slide can last, in seconds." );
+ConVar sv_survival_slide_cooldown( "sv_survival_slide_cooldown", "0.45", FCVAR_REPLICATED, "Delay before you can slide again." );
+ConVar sv_survival_mantle( "sv_survival_mantle", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Hold jump into a ledge to climb onto it." );
+ConVar sv_survival_mantle_height( "sv_survival_mantle_height", "76", FCVAR_REPLICATED, "Highest ledge (above your feet) you can mantle." );
+ConVar sv_survival_mantle_time_scale( "sv_survival_mantle_time_scale", "1.0", FCVAR_REPLICATED, "Mantle duration scale." );
+ConVar sv_survival_doublejump_speed( "sv_survival_doublejump_speed", "250", FCVAR_REPLICATED, "Upward speed of the double jump." );
+ConVar sv_survival_doublejump_minspeed( "sv_survival_doublejump_minspeed", "200", FCVAR_REPLICATED, "Horizontal speed the double jump gives you toward where you're steering." );
+ConVar sv_survival_doublejump_everyone( "sv_survival_doublejump_everyone", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Give everyone double jump without the perk (testing)." );
+#endif
+
 static ConVar sv_autoladderdismount( "sv_autoladderdismount", "1", FCVAR_REPLICATED, "Automatically dismount from ladders when you reach the end (don't have to +USE)." );
 static ConVar sv_ladderautomountdot( "sv_ladderautomountdot", "0.4", FCVAR_REPLICATED, "When auto-mounting a ladder by looking up its axis, this is the tolerance for looking now directly along the ladder axis." );
 
@@ -616,8 +633,22 @@ void CHL2GameMovement::AirAccelerate( Vector& wishdir, float wishspeed, float ac
 //-----------------------------------------------------------------------------
 bool CHL2GameMovement::CheckJumpButton( void )
 {
+	if ( SurvivalTryDoubleJump() )
+		return true;
+
+	CHL2MP_Player *pSurvivor = static_cast< CHL2MP_Player * >( player );
+	bool bWasSliding = pSurvivor->m_bSurvivalSliding;
+
 	if ( !BaseClass::CheckJumpButton() )
 		return false;
+
+	if ( bWasSliding )
+	{
+		// Jumping out of a slide keeps the momentum (that's the point of it).
+		pSurvivor->m_bSurvivalSliding = false;
+		pSurvivor->m_flSurvivalSlideNext = gpGlobals->curtime + sv_survival_slide_cooldown.GetFloat();
+		return true;
+	}
 
 	float flCap = sv_survival_move_jump_speedcap.GetFloat();
 	if ( flCap > 0.0f )
@@ -636,6 +667,236 @@ bool CHL2GameMovement::CheckJumpButton( void )
 
 	return true;
 }
+
+//=============================================================================
+// Slide (Titanfall 2 style): crouch while sprinting. Low friction, no
+// acceleration, ends when you stand, slow down, leave the ground or time out.
+//=============================================================================
+void CHL2GameMovement::SurvivalUpdateSlide( void )
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+	bool bOnGround = player->GetGroundEntity() != NULL;
+	Vector vecVel2D( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0.0f );
+	float flSpeed = vecVel2D.Length();
+
+	if ( p->m_bSurvivalSliding )
+	{
+		bool bEnd = !( mv->m_nButtons & IN_DUCK ) || !bOnGround || flSpeed < sv_survival_slide_endspeed.GetFloat() ||
+			gpGlobals->curtime - p->m_flSurvivalSlideStart > sv_survival_slide_maxtime.GetFloat() ||
+			Survival_IsPlayerDowned( player ) || player->GetWaterLevel() >= WL_Waist;
+		if ( bEnd )
+		{
+			p->m_bSurvivalSliding = false;
+			p->m_flSurvivalSlideNext = gpGlobals->curtime + sv_survival_slide_cooldown.GetFloat();
+		}
+		return;
+	}
+
+	if ( !sv_survival_slide.GetBool() || !bOnGround )
+		return;
+	if ( !( mv->m_nButtons & IN_DUCK ) || ( mv->m_nOldButtons & IN_DUCK ) )
+		return;	// needs a fresh crouch press
+	if ( flSpeed < sv_survival_slide_minspeed.GetFloat() || gpGlobals->curtime < p->m_flSurvivalSlideNext )
+		return;
+	if ( Survival_IsPlayerDowned( player ) || player->GetWaterLevel() >= WL_Waist || player->GetMoveType() != MOVETYPE_WALK )
+		return;
+
+	// Kick off with a small boost along the direction of travel.
+	vecVel2D /= flSpeed;
+	float flNewSpeed = MIN( flSpeed + sv_survival_slide_boost.GetFloat(), sv_survival_slide_maxspeed.GetFloat() );
+	flNewSpeed = MAX( flNewSpeed, flSpeed );
+	mv->m_vecVelocity.x = vecVel2D.x * flNewSpeed;
+	mv->m_vecVelocity.y = vecVel2D.y * flNewSpeed;
+
+	p->m_bSurvivalSliding = true;
+	p->m_flSurvivalSlideStart = gpGlobals->curtime;
+	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.SurvivalSlide" );
+}
+
+//=============================================================================
+// Mantle: hold jump while moving into a ledge up to about chest-to-head height
+// and the player pulls up onto it. The move is scripted (up, then over).
+//=============================================================================
+bool CHL2GameMovement::SurvivalTryStartMantle( void )
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+	if ( !sv_survival_mantle.GetBool() || p->m_flSurvivalMantleStart > 0.0f )
+		return false;
+	if ( !( mv->m_nButtons & IN_JUMP ) || mv->m_flForwardMove <= 0.0f )
+		return false;
+	if ( player->GetMoveType() != MOVETYPE_WALK || player->GetWaterLevel() >= WL_Waist || Survival_IsPlayerDowned( player ) )
+		return false;
+
+	bool bOnGround = player->GetGroundEntity() != NULL;
+
+	Vector vecForward( cosf( DEG2RAD( mv->m_vecViewAngles[YAW] ) ), sinf( DEG2RAD( mv->m_vecViewAngles[YAW] ) ), 0.0f );
+	Vector vecOrigin = mv->GetAbsOrigin();
+	unsigned int fMask = PlayerSolidMask();
+
+	// 1) A wall right in front of us
+	trace_t trWall;
+	TracePlayerBBox( vecOrigin, vecOrigin + vecForward * 20.0f, fMask, COLLISION_GROUP_PLAYER_MOVEMENT, trWall );
+	if ( trWall.startsolid || trWall.fraction >= 1.0f )
+		return false;
+	if ( DotProduct( trWall.plane.normal, vecForward ) > -0.5f || fabsf( trWall.plane.normal.z ) > 0.3f )
+		return false;
+	float flWallDist = 20.0f * trWall.fraction;
+
+	// 2) Room to rise straight up to the highest ledge we can grab
+	float flMaxHeight = sv_survival_mantle_height.GetFloat();
+	Vector vecUp( vecOrigin.x, vecOrigin.y, vecOrigin.z + flMaxHeight + 1.0f );
+	trace_t trUp;
+	TracePlayerBBox( vecOrigin, vecUp, fMask, COLLISION_GROUP_PLAYER_MOVEMENT, trUp );
+	float flClearHeight = trUp.startsolid ? 0.0f : ( trUp.endpos.z - vecOrigin.z );
+
+	// 3) The ledge surface, found from above
+	Vector vecTop = vecOrigin + vecForward * ( flWallDist + 18.0f );
+	vecTop.z = vecOrigin.z + flMaxHeight + 1.0f;
+	trace_t trDown;
+	TracePlayerBBox( vecTop, Vector( vecTop.x, vecTop.y, vecOrigin.z + 1.0f ), fMask, COLLISION_GROUP_PLAYER_MOVEMENT, trDown );
+	if ( trDown.startsolid || trDown.fraction >= 1.0f || trDown.plane.normal.z < 0.7f )
+		return false;
+
+	float flHeight = trDown.endpos.z - vecOrigin.z;
+	float flMinHeight = bOnGround ? player->GetStepSize() + 6.0f : 6.0f;
+	if ( flHeight < flMinHeight || flHeight > flMaxHeight || flHeight > flClearHeight - 1.0f )
+		return false;
+
+	// 4) Clear path over the lip
+	Vector vecLift( vecOrigin.x, vecOrigin.y, trDown.endpos.z + 1.0f );
+	Vector vecLand = trDown.endpos + Vector( 0, 0, 1.0f );
+	trace_t trOver;
+	TracePlayerBBox( vecLift, vecLand, fMask, COLLISION_GROUP_PLAYER_MOVEMENT, trOver );
+	if ( trOver.startsolid || trOver.fraction < 1.0f )
+		return false;
+
+	p->m_flSurvivalMantleStart = gpGlobals->curtime;
+	p->m_flSurvivalMantleDuration = clamp( 0.18f + flHeight * 0.0035f, 0.22f, 0.5f ) * sv_survival_mantle_time_scale.GetFloat();
+	p->m_vecSurvivalMantleFrom = vecOrigin;
+	p->m_vecSurvivalMantleTo = vecLand;
+	p->m_bSurvivalSliding = false;
+	mv->m_vecVelocity.Init();
+	MoveHelper()->StartSound( vecOrigin, "Player.SurvivalMantle" );
+	return true;
+}
+
+bool CHL2GameMovement::SurvivalMantleMove( void )
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+	if ( p->m_flSurvivalMantleStart <= 0.0f )
+		return false;
+
+	if ( !player->IsAlive() || Survival_IsPlayerDowned( player ) || player->GetMoveType() != MOVETYPE_WALK )
+	{
+		p->m_flSurvivalMantleStart = 0.0f;
+		return false;
+	}
+
+	float flDuration = MAX( 0.05f, p->m_flSurvivalMantleDuration );
+	float t = ( gpGlobals->curtime - p->m_flSurvivalMantleStart ) / flDuration;
+	Vector vecFrom = p->m_vecSurvivalMantleFrom;
+	Vector vecTo = p->m_vecSurvivalMantleTo;
+
+	if ( t >= 1.0f || t < 0.0f )
+	{
+		// Done: put them on the ledge with a little forward carry.
+		mv->SetAbsOrigin( vecTo );
+		Vector vecDir( vecTo.x - vecFrom.x, vecTo.y - vecFrom.y, 0.0f );
+		VectorNormalize( vecDir );
+		mv->m_vecVelocity = vecDir * 120.0f;
+		p->m_flSurvivalMantleStart = 0.0f;
+		mv->m_nOldButtons |= IN_JUMP;	// don't jump the moment we land
+		CategorizePosition();
+		return true;
+	}
+
+	// Rise for the first 60%, then pull over the lip.
+	const float flRise = 0.6f;
+	Vector vecPos;
+	if ( t < flRise )
+	{
+		float u = t / flRise;
+		u = 1.0f - ( 1.0f - u ) * ( 1.0f - u );	// ease out
+		vecPos.Init( vecFrom.x, vecFrom.y, Lerp( u, vecFrom.z, vecTo.z ) );
+	}
+	else
+	{
+		float u = ( t - flRise ) / ( 1.0f - flRise );
+		u = u * u * ( 3.0f - 2.0f * u );
+		vecPos.Init( Lerp( u, vecFrom.x, vecTo.x ), Lerp( u, vecFrom.y, vecTo.y ), vecTo.z );
+	}
+
+	mv->SetAbsOrigin( vecPos );
+	mv->m_vecVelocity.Init();
+	mv->m_nOldButtons |= IN_JUMP;
+	SetGroundEntity( NULL );
+	return true;
+}
+
+//=============================================================================
+// Double jump (perk): one extra jump in the air that also redirects you
+// toward the direction you're holding.
+//=============================================================================
+bool CHL2GameMovement::SurvivalTryDoubleJump( void )
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+	if ( player->GetGroundEntity() != NULL || ( mv->m_nOldButtons & IN_JUMP ) || p->m_bSurvivalDoubleJumped )
+		return false;
+	if ( !Survival_PlayerHasPerk( player, SURVIVAL_PERK_DOUBLE_JUMP ) && !sv_survival_doublejump_everyone.GetBool() )
+		return false;
+	if ( player->GetMoveType() != MOVETYPE_WALK || player->GetWaterLevel() >= WL_Waist || Survival_IsPlayerDowned( player ) || p->m_flSurvivalMantleStart > 0.0f )
+		return false;
+	if ( player->pl.deadflag )
+		return false;
+
+	Vector vecForward, vecRight;
+	AngleVectors( QAngle( 0, mv->m_vecViewAngles[YAW], 0 ), &vecForward, &vecRight, NULL );
+	Vector vecWish = vecForward * mv->m_flForwardMove + vecRight * mv->m_flSideMove;
+	vecWish.z = 0.0f;
+	float flWish = VectorNormalize( vecWish );
+
+	if ( flWish > 1.0f )
+	{
+		Vector vecVel2D( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0.0f );
+		float flSpeed = MAX( vecVel2D.Length(), sv_survival_doublejump_minspeed.GetFloat() );
+		mv->m_vecVelocity.x = vecWish.x * flSpeed;
+		mv->m_vecVelocity.y = vecWish.y * flSpeed;
+	}
+	mv->m_vecVelocity.z = sv_survival_doublejump_speed.GetFloat();
+
+	p->m_bSurvivalDoubleJumped = true;
+	mv->m_nOldButtons |= IN_JUMP;
+	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.SurvivalDoubleJump" );
+	return true;
+}
+
+void CHL2GameMovement::FullWalkMove()
+{
+	CHL2MP_Player *p = static_cast< CHL2MP_Player * >( player );
+
+	if ( SurvivalMantleMove() )
+		return;
+
+	if ( player->GetGroundEntity() != NULL )
+		p->m_bSurvivalDoubleJumped = false;
+
+	if ( SurvivalTryStartMantle() )
+	{
+		SurvivalMantleMove();
+		return;
+	}
+
+	SurvivalUpdateSlide();
+	if ( p->m_bSurvivalSliding )
+	{
+		// Friction() and Accelerate() both scale by surface friction; it's
+		// re-read from the ground surface after the move, so set it every tick.
+		player->m_surfaceFriction = sv_survival_slide_friction.GetFloat();
+	}
+
+	BaseClass::FullWalkMove();
+}
+
 #endif // HLSURVIVAL
 
 void CHL2GameMovement::ReduceTimers( void )

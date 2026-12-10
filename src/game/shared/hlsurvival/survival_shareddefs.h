@@ -40,9 +40,10 @@ enum SurvivalPerk_t
 	SURVIVAL_PERK_FAST_REVIVE	= ( 1 << 2 ),	// revive teammates twice as fast
 	SURVIVAL_PERK_STAMINA		= ( 1 << 3 ),	// sprint drains slower, recovers sooner
 	SURVIVAL_PERK_LAST_STAND	= ( 1 << 4 ),	// longer bleed-out, can self-revive once per wave
+	SURVIVAL_PERK_DOUBLE_JUMP	= ( 1 << 5 ),	// jump again in mid-air (Titanfall 2 style)
 };
 
-#define SURVIVAL_NUM_PERKS	5
+#define SURVIVAL_NUM_PERKS	6
 
 //-----------------------------------------------------------------------------
 // Armory types. A survival_armory entity sells the categories in its mask.

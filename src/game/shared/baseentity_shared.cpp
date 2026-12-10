@@ -1779,6 +1779,14 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 			tr.fraction = 0.0f;
 		}
 
+#if defined( CLIENT_DLL ) && defined( HLSURVIVAL )
+		if ( IsPlayer() )
+		{
+			extern void Survival_BulletSmoke( C_BaseEntity *pShooter, const Vector &vecSrc, const Vector &vecEnd, int iShots );
+			Survival_BulletSmoke( this, info.m_vecSrc, tr.endpos, info.m_iShots );
+		}
+#endif
+
 	// bullet's final direction can be changed by passing through a portal
 #ifdef PORTAL
 		if ( !tr.startsolid )

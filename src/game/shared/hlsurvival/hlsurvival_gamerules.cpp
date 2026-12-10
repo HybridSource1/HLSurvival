@@ -46,6 +46,7 @@ CHLSurvivalRules::CHLSurvivalRules()
 {
 	// CS:S weapon sounds (weapon_css_*). Loaded on both client and server.
 	soundemitterbase->AddSoundOverrides( "scripts/game_sounds_weapons_css.txt", true );
+	soundemitterbase->AddSoundOverrides( "scripts/game_sounds_survival.txt", true );
 
 #ifndef CLIENT_DLL
 	// Build stamp, so a console log shows which server.dll is running.

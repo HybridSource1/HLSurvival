@@ -34,6 +34,11 @@ void CHLSurvival_Player::Spawn( void )
 
 	BaseClass::Spawn();
 
+	// Clear movement abilities left over from the last life.
+	m_bSurvivalSliding = false;
+	m_bSurvivalDoubleJumped = false;
+	m_flSurvivalMantleStart = 0.0f;
+
 	// Never leave a player without a model (clients crash on a model-less player).
 	if ( !GetModelPtr() )
 		SetPlayerModel();
@@ -656,4 +661,12 @@ void CHLSurvival_Player::UpdateOnRemove( void )
 {
 	ReleasePull( false );
 	BaseClass::UpdateOnRemove();
+}
+
+void CHLSurvival_Player::Precache( void )
+{
+	BaseClass::Precache();
+	PrecacheScriptSound( "Player.SurvivalSlide" );
+	PrecacheScriptSound( "Player.SurvivalMantle" );
+	PrecacheScriptSound( "Player.SurvivalDoubleJump" );
 }

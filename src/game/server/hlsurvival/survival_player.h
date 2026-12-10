@@ -39,6 +39,7 @@ public:
 
 	// Look-and-use pickups
 	virtual void	PlayerUse( void ) OVERRIDE;
+	virtual void	Precache( void ) OVERRIDE;
 	virtual CBaseEntity *GiveNamedItem( const char *szName, int iSubType = 0 ) OVERRIDE;
 	virtual void	UpdateOnRemove( void ) OVERRIDE;
 	static int		GetPickupType( CBaseEntity *pEntity );

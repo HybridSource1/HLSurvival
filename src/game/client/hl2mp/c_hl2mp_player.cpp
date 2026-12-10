@@ -40,6 +40,17 @@ BEGIN_RECV_TABLE_NOBASE( C_HL2MP_Player, DT_HL2MPLocalPlayerExclusive )
 
 	RecvPropFloat( RECVINFO( m_angEyeAngles[0] ) ),
 	RecvPropFloat( RECVINFO( m_angEyeAngles[1] ) ),
+
+#ifdef HLSURVIVAL
+	RecvPropBool( RECVINFO( m_bSurvivalSliding ) ),
+	RecvPropFloat( RECVINFO( m_flSurvivalSlideStart ) ),
+	RecvPropFloat( RECVINFO( m_flSurvivalSlideNext ) ),
+	RecvPropBool( RECVINFO( m_bSurvivalDoubleJumped ) ),
+	RecvPropFloat( RECVINFO( m_flSurvivalMantleStart ) ),
+	RecvPropFloat( RECVINFO( m_flSurvivalMantleDuration ) ),
+	RecvPropVector( RECVINFO( m_vecSurvivalMantleFrom ) ),
+	RecvPropVector( RECVINFO( m_vecSurvivalMantleTo ) ),
+#endif
 END_RECV_TABLE()
 
 // all players except the local player
@@ -68,6 +79,16 @@ END_RECV_TABLE()
 
 BEGIN_PREDICTION_DATA( C_HL2MP_Player )
 	DEFINE_PRED_FIELD( m_fIsWalking, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+#ifdef HLSURVIVAL
+	DEFINE_PRED_FIELD( m_bSurvivalSliding, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flSurvivalSlideStart, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flSurvivalSlideNext, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bSurvivalDoubleJumped, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flSurvivalMantleStart, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flSurvivalMantleDuration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_vecSurvivalMantleFrom, FIELD_VECTOR, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_vecSurvivalMantleTo, FIELD_VECTOR, FTYPEDESC_INSENDTABLE ),
+#endif
 
 	// misyl: Ammo is server side entities in HL2MP. Not catastrophic to error about.
 	// Just let the server stomp all over us.
@@ -115,6 +136,17 @@ C_HL2MP_Player::C_HL2MP_Player() : m_PlayerAnimState( this ), m_iv_angEyeAngles(
 	m_iSpawnInterpCounterCache = 0;
 
 	m_angEyeAngles.Init();
+
+#ifdef HLSURVIVAL
+	m_bSurvivalSliding = false;
+	m_flSurvivalSlideStart = 0.0f;
+	m_flSurvivalSlideNext = 0.0f;
+	m_bSurvivalDoubleJumped = false;
+	m_flSurvivalMantleStart = 0.0f;
+	m_flSurvivalMantleDuration = 0.0f;
+	m_vecSurvivalMantleFrom.Init();
+	m_vecSurvivalMantleTo.Init();
+#endif
 
 	AddVar( &m_angEyeAngles, &m_iv_angEyeAngles, LATCH_SIMULATION_VAR );
 

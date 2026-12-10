@@ -133,6 +133,16 @@ private:
 	EHANDLE	m_hRagdoll;
 #ifdef HLSURVIVAL
 public:
+	// Movement abilities (predicted; see hl_gamemovement.cpp)
+	bool	m_bSurvivalSliding;
+	float	m_flSurvivalSlideStart;
+	float	m_flSurvivalSlideNext;
+	bool	m_bSurvivalDoubleJumped;
+	float	m_flSurvivalMantleStart;
+	float	m_flSurvivalMantleDuration;
+	Vector	m_vecSurvivalMantleFrom;
+	Vector	m_vecSurvivalMantleTo;
+
 	EHANDLE	m_hSurvivalPickup;
 	int		m_iSurvivalPickupType;
 private:
