@@ -176,6 +176,11 @@ void CHUDQuickInfo::DrawWarning( int x, int y, CHudTexture *icon, float &time )
 //-----------------------------------------------------------------------------
 bool CHUDQuickInfo::ShouldDraw( void )
 {
+#ifdef HLSURVIVAL
+	extern ConVar cl_survival_hud;
+	if ( cl_survival_hud.GetBool() )
+		return false;
+#endif
 	if ( !m_icon_c || !m_icon_rb || !m_icon_rbe || !m_icon_lb || !m_icon_lbe )
 		return false;
 

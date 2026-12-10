@@ -237,11 +237,23 @@ void CHudSurvival::PaintMoneyAndPerks( CSurvivalGameState *pState, int iLocal )
 	char szLine[64];
 	int x = GetWide() - XRES( 16 );
 	int y = GetTall() - YRES( 96 );
-
-	Q_snprintf( szLine, sizeof( szLine ), "$%d", pState->GetMoney( iLocal ) );
-	y += DrawHudText( m_hNumberFont, x, y, m_GoodColor, szLine, 2 );
-
 	int iPerks = pState->GetPerks( iLocal );
+
+	extern ConVar cl_survival_hud;
+	if ( cl_survival_hud.GetBool() )
+	{
+		// Money lives in the status block; perks stack just above it.
+		int nPerks = 0;
+		for ( int i = 0; i < SURVIVAL_NUM_PERKS; i++ )
+			if ( iPerks & ( 1 << i ) ) nPerks++;
+		y = GetTall() - YRES( 68 ) - nPerks * surface()->GetFontTall( m_hSmallFont );
+	}
+	else
+	{
+		Q_snprintf( szLine, sizeof( szLine ), "$%d", pState->GetMoney( iLocal ) );
+		y += DrawHudText( m_hNumberFont, x, y, m_GoodColor, szLine, 2 );
+	}
+
 	for ( int i = 0; i < SURVIVAL_NUM_PERKS; i++ )
 	{
 		if ( iPerks & ( 1 << i ) )

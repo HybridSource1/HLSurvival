@@ -19,6 +19,7 @@
 #include "c_basehlplayer.h"
 #include "survival_ui.h"
 #include "survival_inventory.h"
+#include "survival_gamestate.h"
 #include <vgui_controls/Panel.h>
 #include <vgui/ISurface.h>
 #include <vgui/ILocalize.h>
@@ -92,6 +93,7 @@ private:
 	EHANDLE		m_hLastActive;
 	float		m_flShowUntil;
 	float		m_flAlpha;
+	HFont		m_hIconFont;
 };
 
 DECLARE_HUDELEMENT( CHudSurvivalLoadout );
@@ -102,6 +104,7 @@ CHudSurvivalLoadout::CHudSurvivalLoadout( const char *pElementName ) : CHudEleme
 	SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_WEAPONSELECTION );
 	m_flShowUntil = 0.0f;
 	m_flAlpha = 0.0f;
+	m_hIconFont = 0;
 }
 
 void CHudSurvivalLoadout::Init( void )
@@ -112,6 +115,10 @@ void CHudSurvivalLoadout::Init( void )
 void CHudSurvivalLoadout::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
+	// HL2's smaller weapon icon font; the full-size one is far too big for the cards.
+	m_hIconFont = pScheme->GetFont( "WeaponIconsSmall", true );
+	if ( !m_hIconFont )
+		m_hIconFont = pScheme->GetFont( "WeaponIcons", true );
 	SetPaintBackgroundEnabled( false );
 	SetMouseInputEnabled( false );
 	SetKeyBoardInputEnabled( false );
@@ -178,7 +185,7 @@ void CHudSurvivalLoadout::DrawCard( int x, int y, int w, int h, C_BaseCombatWeap
 	using namespace SurvivalUI;
 	int a = (int)( 255 * m_flAlpha );
 
-	Color bg = bSelected ? Color( 38, 40, 44, (int)( 235 * m_flAlpha ) ) : Color( 18, 19, 21, (int)( 200 * m_flAlpha ) );
+	Color bg = bSelected ? Color( 40, 42, 46, (int)( 245 * m_flAlpha ) ) : Color( 16, 17, 19, (int)( 228 * m_flAlpha ) );
 	surface()->DrawSetColor( bg );
 	surface()->DrawFilledRect( x, y, x + w, y + h );
 
@@ -193,60 +200,76 @@ void CHudSurvivalLoadout::DrawCard( int x, int y, int w, int h, C_BaseCombatWeap
 	}
 	else
 	{
-		surface()->DrawSetColor( Color( Line.r(), Line.g(), Line.b(), (int)( 200 * m_flAlpha ) ) );
+		surface()->DrawSetColor( Color( Line.r(), Line.g(), Line.b(), (int)( 220 * m_flAlpha ) ) );
 		surface()->DrawOutlinedRect( x, y, x + w, y + h );
 	}
 
+	HFont hName = SurvivalUI::GetFont( SVFONT_BODY );
 	HFont hSmall = SurvivalUI::GetFont( SVFONT_SMALL );
-	int iPad = Scale( 8 );
+	int iPad = Scale( 9 );
+	int iNameTall = surface()->GetFontTall( hName );
+	int iSmallTall = surface()->GetFontTall( hSmall );
 
 	if ( !pWeapon )
 	{
 		if ( pszEmpty )
-			DrawString( hSmall, x + iPad, y + h - iPad - surface()->GetFontTall( hSmall ), Color( TextMute.r(), TextMute.g(), TextMute.b(), (int)( 160 * m_flAlpha ) ), pszEmpty );
+			DrawString( hSmall, x + iPad, y + iPad, Color( TextMute.r(), TextMute.g(), TextMute.b(), (int)( 170 * m_flAlpha ) ), pszEmpty );
 		return;
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Color colIcon = bSelected ? Color( 255, 255, 255, a ) : Color( Text.r(), Text.g(), Text.b(), (int)( 200 * m_flAlpha ) );
 
-	// Icon, centred in the card above the text line
-	const CHudTexture *pIcon = bSelected ? pWeapon->GetSpriteActive() : pWeapon->GetSpriteInactive();
-	if ( !pIcon )
-		pIcon = pWeapon->GetSpriteActive();
-	int iTextTall = surface()->GetFontTall( hSmall );
-	if ( pIcon )
-	{
-		int iw = pIcon->Width(), ih = pIcon->Height();
-		int iAvailH = h - iTextTall - iPad * 2;
-		if ( pIcon->bRenderUsingFont )
-		{
-			pIcon->DrawSelf( x + ( w - iw ) / 2, y + iPad + MAX( 0, ( iAvailH - ih ) / 2 ), colIcon );
-		}
-		else
-		{
-			float flScale = MIN( (float)( w - iPad * 2 ) / MAX( 1, iw ), (float)iAvailH / MAX( 1, ih ) );
-			int dw = (int)( iw * flScale ), dh = (int)( ih * flScale );
-			pIcon->DrawSelf( x + ( w - dw ) / 2, y + iPad + ( iAvailH - dh ) / 2, dw, dh, colIcon );
-		}
-	}
-
-	// Name (left) and ammo (right) along the bottom
+	// Name, top left (trimmed to fit)
 	char szName[64];
 	GetWeaponName( pWeapon, szName, sizeof( szName ) );
+	while ( Q_strlen( szName ) > 3 && TextWidth( hName, szName ) > w - iPad * 2 )
+		szName[Q_strlen( szName ) - 1] = 0;
+	Color colName = bActive ? Color( Accent.r(), Accent.g(), Accent.b(), a ) : ( bSelected ? Color( 255, 255, 255, a ) : Color( Text.r(), Text.g(), Text.b(), (int)( 220 * m_flAlpha ) ) );
+	DrawString( hName, x + iPad, y + iPad - Scale( 2 ), colName, szName );
+
+	// Ammo, bottom right
 	char szAmmo[32];
 	FormatAmmo( pWeapon, pPlayer, szAmmo, sizeof( szAmmo ) );
-
-	int ty = y + h - iPad - iTextTall;
-	Color colName = bActive ? Color( Accent.r(), Accent.g(), Accent.b(), a ) : Color( TextDim.r(), TextDim.g(), TextDim.b(), a );
-	int iAmmoW = szAmmo[0] ? TextWidth( hSmall, szAmmo ) + Scale( 6 ) : 0;
-
-	// Trim long names to fit
-	while ( Q_strlen( szName ) > 3 && TextWidth( hSmall, szName ) > w - iPad * 2 - iAmmoW )
-		szName[Q_strlen( szName ) - 1] = 0;
-	DrawString( hSmall, x + iPad, ty, colName, szName );
+	int iAmmoW = 0;
 	if ( szAmmo[0] )
-		DrawStringRight( hSmall, x + w - iPad, ty, Color( Text.r(), Text.g(), Text.b(), a ), szAmmo );
+	{
+		iAmmoW = TextWidth( hSmall, szAmmo );
+		DrawStringRight( hSmall, x + w - iPad, y + h - iPad - iSmallTall, Color( TextDim.r(), TextDim.g(), TextDim.b(), a ), szAmmo );
+	}
+
+	// Icon in the space left over (bottom left), only if it fits.
+	const CHudTexture *pIcon = pWeapon->GetSpriteInactive() ? pWeapon->GetSpriteInactive() : pWeapon->GetSpriteActive();
+	if ( !pIcon )
+		return;
+	Color colIcon = bSelected ? Color( 255, 255, 255, (int)( 230 * m_flAlpha ) ) : Color( Text.r(), Text.g(), Text.b(), (int)( 150 * m_flAlpha ) );
+	int iAreaX = x + iPad;
+	int iAreaY = y + iPad + iNameTall;
+	int iAreaW = w - iPad * 3 - iAmmoW;
+	int iAreaH = y + h - iPad - iAreaY;
+	if ( iAreaW < 8 || iAreaH < 8 )
+		return;
+
+	if ( pIcon->bRenderUsingFont )
+	{
+		if ( !m_hIconFont )
+			return;
+		wchar_t ch = (wchar_t)(unsigned char)pIcon->cCharacterInFont;
+		int iw = surface()->GetCharacterWidth( m_hIconFont, ch );
+		int ih = surface()->GetFontTall( m_hIconFont );
+		if ( iw > iAreaW || ih > iAreaH * 1.6f )
+			return;	// doesn't fit: the name is enough
+		surface()->DrawSetTextFont( m_hIconFont );
+		surface()->DrawSetTextColor( colIcon );
+		surface()->DrawSetTextPos( iAreaX, iAreaY + ( iAreaH - ih ) / 2 );
+		surface()->DrawUnicodeChar( ch );
+	}
+	else
+	{
+		int iw = pIcon->Width(), ih = pIcon->Height();
+		float flScale = MIN( (float)iAreaW / MAX( 1, iw ), (float)iAreaH / MAX( 1, ih ) );
+		int dw = (int)( iw * flScale ), dh = (int)( ih * flScale );
+		pIcon->DrawSelf( iAreaX, iAreaY + ( iAreaH - dh ) / 2, dw, dh, colIcon );
+	}
 }
 
 void CHudSurvivalLoadout::Paint( void )
@@ -266,8 +289,8 @@ void CHudSurvivalLoadout::Paint( void )
 	GetSize( sw, sh );
 
 	// Geometry (1080p units): weapon cards in a row, equipment column on the right.
-	int cw = Scale( 176 ), ch = Scale( 82 );
-	int ew = Scale( 112 ), eh = Scale( 58 );
+	int cw = Scale( 196 ), ch = Scale( 86 );
+	int ew = Scale( 150 ), eh = Scale( 60 );
 	int gap = Scale( 6 );
 	int iRight = sw - Scale( 48 );
 	int iCenterY = (int)( sh * 0.47f );
@@ -363,13 +386,22 @@ public:
 		HFont hTitle = SurvivalUI::GetFont( SVFONT_TITLE );
 		HFont hHeading = SurvivalUI::GetFont( SVFONT_HEADING );
 
+		// --- Money (top left) ---
+		CSurvivalGameState *pState = SurvivalGameState();
+		if ( pState )
+		{
+			char szMoney[32];
+			Q_snprintf( szMoney, sizeof( szMoney ), "$%d", pState->GetMoney( pPlayer->entindex() ) );
+			DrawString( hHeading, x + iPad, y + Scale( 6 ), Accent, szMoney );
+		}
+
 		// --- Weapon and ammo (top part) ---
 		C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
 		if ( pWeapon )
 		{
 			char szName[64];
 			GetWeaponName( pWeapon, szName, sizeof( szName ) );
-			DrawString( hSmall, x + iPad, y + Scale( 10 ), TextDim, szName );
+			DrawString( hSmall, x + iPad, y + Scale( 10 ) + surface()->GetFontTall( hHeading ), TextDim, szName );
 
 			if ( pWeapon->UsesPrimaryAmmo() )
 			{
