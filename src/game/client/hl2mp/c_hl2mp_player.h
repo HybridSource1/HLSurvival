@@ -146,6 +146,9 @@ public:
 	float	m_flSurvivalWallRunStart;
 	float	m_flSurvivalWallRunNext;
 	Vector	m_vecSurvivalWallNormal;
+	int		m_iSurvivalHitCount;
+	int		m_iSurvivalKillCount;
+	int		m_iSurvivalHitFlags;
 
 	EHANDLE	m_hSurvivalPickup;
 	int		m_iSurvivalPickupType;

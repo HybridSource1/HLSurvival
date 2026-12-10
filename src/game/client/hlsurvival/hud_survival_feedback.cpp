@@ -16,6 +16,7 @@
 #include "survival_ui.h"
 #include "c_basecombatweapon.h"
 #include "engine/IEngineSound.h"
+#include "c_hl2mp_player.h"
 #include <vgui_controls/Panel.h>
 #include <vgui/ISurface.h>
 
@@ -78,13 +79,19 @@ public:
 	virtual void	Paint( void );
 
 	void			MsgFunc_SurvivalHit( bf_read &msg );
+	void			OnHit( int iFlags );
 
 private:
 	void			DrawX( int cx, int cy, float flGap, float flLen, float flThick, Color col );
 
+	void			CheckCounters( void );
+
 	float	m_flHitTime;
 	float	m_flKillTime;
 	bool	m_bHeadshot;
+	int		m_iLastHitCount;
+	int		m_iLastKillCount;
+	bool	m_bHaveCounters;
 };
 
 DECLARE_HUDELEMENT( CHudSurvivalHitMarker );
@@ -99,6 +106,8 @@ CHudSurvivalHitMarker::CHudSurvivalHitMarker( const char *pElementName ) : CHudE
 	SetHiddenBits( HIDEHUD_PLAYERDEAD );
 	m_flHitTime = m_flKillTime = -100.0f;
 	m_bHeadshot = false;
+	m_iLastHitCount = m_iLastKillCount = 0;
+	m_bHaveCounters = false;
 }
 
 void CHudSurvivalHitMarker::Init( void )
@@ -109,6 +118,7 @@ void CHudSurvivalHitMarker::Init( void )
 void CHudSurvivalHitMarker::VidInit( void )
 {
 	m_flHitTime = m_flKillTime = -100.0f;
+	m_bHaveCounters = false;
 	C_BaseEntity::PrecacheScriptSound( "Player.SurvivalHit" );
 	C_BaseEntity::PrecacheScriptSound( "Player.SurvivalHeadshot" );
 	C_BaseEntity::PrecacheScriptSound( "Player.SurvivalKill" );
@@ -138,7 +148,11 @@ void CHudSurvivalHitMarker::ApplySchemeSettings( IScheme *pScheme )
 
 void CHudSurvivalHitMarker::MsgFunc_SurvivalHit( bf_read &msg )
 {
-	int iFlags = msg.ReadByte();
+	OnHit( msg.ReadByte() );
+}
+
+void CHudSurvivalHitMarker::OnHit( int iFlags )
+{
 	if ( cl_survival_hitmarker_debug.GetBool() )
 		Msg( "[Survival] hit marker received (flags %d)\n", iFlags );
 	if ( iFlags & SURVIVAL_HIT_KILL )
@@ -158,8 +172,37 @@ void CHudSurvivalHitMarker::MsgFunc_SurvivalHit( bf_read &msg )
 	}
 }
 
+void CHudSurvivalHitMarker::CheckCounters( void )
+{
+	C_HL2MP_Player *pPlayer = dynamic_cast<C_HL2MP_Player *>( C_BasePlayer::GetLocalPlayer() );
+	if ( !pPlayer )
+		return;
+
+	if ( !m_bHaveCounters )
+	{
+		m_iLastHitCount = pPlayer->m_iSurvivalHitCount;
+		m_iLastKillCount = pPlayer->m_iSurvivalKillCount;
+		m_bHaveCounters = true;
+		return;
+	}
+
+	int iFlags = pPlayer->m_iSurvivalHitFlags ? SURVIVAL_HIT_HEADSHOT : 0;
+	if ( pPlayer->m_iSurvivalKillCount != m_iLastKillCount )
+	{
+		m_iLastKillCount = pPlayer->m_iSurvivalKillCount;
+		m_iLastHitCount = pPlayer->m_iSurvivalHitCount;
+		OnHit( SURVIVAL_HIT_KILL | iFlags );
+	}
+	else if ( pPlayer->m_iSurvivalHitCount != m_iLastHitCount )
+	{
+		m_iLastHitCount = pPlayer->m_iSurvivalHitCount;
+		OnHit( iFlags );
+	}
+}
+
 bool CHudSurvivalHitMarker::ShouldDraw( void )
 {
+	CheckCounters();
 	if ( !CHudElement::ShouldDraw() )
 		return false;
 	float t = gpGlobals->realtime;

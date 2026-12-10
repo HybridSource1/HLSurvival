@@ -153,6 +153,11 @@ public:
 	CNetworkVar( float, m_flSurvivalWallRunNext );		// cooldown
 	CNetworkVector( m_vecSurvivalWallNormal );
 
+	// Hit feedback: bumped by the server, the client reacts when they change.
+	CNetworkVar( int, m_iSurvivalHitCount );
+	CNetworkVar( int, m_iSurvivalKillCount );
+	CNetworkVar( int, m_iSurvivalHitFlags );
+
 	CNetworkHandle( CBaseEntity, m_hSurvivalPickup );	// item the player is looking at
 	CNetworkVar( int, m_iSurvivalPickupType );
 #endif

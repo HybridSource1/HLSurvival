@@ -54,6 +54,9 @@ BEGIN_RECV_TABLE_NOBASE( C_HL2MP_Player, DT_HL2MPLocalPlayerExclusive )
 	RecvPropFloat( RECVINFO( m_flSurvivalWallRunStart ) ),
 	RecvPropFloat( RECVINFO( m_flSurvivalWallRunNext ) ),
 	RecvPropVector( RECVINFO( m_vecSurvivalWallNormal ) ),
+	RecvPropInt( RECVINFO( m_iSurvivalHitCount ) ),
+	RecvPropInt( RECVINFO( m_iSurvivalKillCount ) ),
+	RecvPropInt( RECVINFO( m_iSurvivalHitFlags ) ),
 #endif
 END_RECV_TABLE()
 
@@ -158,6 +161,9 @@ C_HL2MP_Player::C_HL2MP_Player() : m_PlayerAnimState( this ), m_iv_angEyeAngles(
 	m_flSurvivalWallRunStart = 0.0f;
 	m_flSurvivalWallRunNext = 0.0f;
 	m_vecSurvivalWallNormal.Init();
+	m_iSurvivalHitCount = 0;
+	m_iSurvivalKillCount = 0;
+	m_iSurvivalHitFlags = 0;
 #endif
 
 	AddVar( &m_angEyeAngles, &m_iv_angEyeAngles, LATCH_SIMULATION_VAR );

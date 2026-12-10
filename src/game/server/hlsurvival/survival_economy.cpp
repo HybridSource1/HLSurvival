@@ -98,11 +98,15 @@ static void SendHitMarker( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, bool bKill )
 	if ( pNPC->LastHitGroup() == HITGROUP_HEAD )
 		iFlags |= SURVIVAL_HIT_HEADSHOT;
 
-	CSingleUserRecipientFilter filter( pPlayer );
-	filter.MakeReliable();	// unreliable user messages sent mid-tick can be dropped
-	UserMessageBegin( filter, "SurvivalHit" );
-		WRITE_BYTE( iFlags );
-	MessageEnd();
+	// Networked counters on the player; the client plays the marker when they change.
+	CHL2MP_Player *pHL2MP = dynamic_cast<CHL2MP_Player *>( pPlayer );
+	if ( !pHL2MP )
+		return;
+	pHL2MP->m_iSurvivalHitFlags = iFlags & SURVIVAL_HIT_HEADSHOT ? 1 : 0;
+	if ( bKill )
+		pHL2MP->m_iSurvivalKillCount = ( pHL2MP->m_iSurvivalKillCount + 1 ) & 0xFF;
+	else
+		pHL2MP->m_iSurvivalHitCount = ( pHL2MP->m_iSurvivalHitCount + 1 ) & 0xFF;
 
 	extern ConVar sv_survival_debug;
 	if ( sv_survival_debug.GetBool() )

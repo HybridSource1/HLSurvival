@@ -35,26 +35,26 @@
 "Player.SurvivalHit"
 {
 	"channel"		"CHAN_STATIC"
-	"volume"		"0.5"
+	"volume"		"0.75"
 	"soundlevel"	"SNDLVL_NONE"
-	"pitch"			"98,104"
-	"wave"			"ui/buttonrollover.wav"
+	"pitch"			"118,124"
+	"wave"			"buttons/lightswitch2.wav"
 }
 
 "Player.SurvivalHeadshot"
 {
 	"channel"		"CHAN_STATIC"
-	"volume"		"0.6"
+	"volume"		"0.85"
 	"soundlevel"	"SNDLVL_NONE"
-	"pitch"			"135,140"
-	"wave"			"ui/buttonrollover.wav"
+	"pitch"			"150,155"
+	"wave"			"buttons/lightswitch2.wav"
 }
 
 "Player.SurvivalKill"
 {
 	"channel"		"CHAN_STATIC"
-	"volume"		"0.35"
+	"volume"		"0.6"
 	"soundlevel"	"SNDLVL_NONE"
-	"pitch"			"150"
+	"pitch"			"140"
 	"wave"			"buttons/blip1.wav"
 }

@@ -686,7 +686,7 @@ ConVar sv_survival_shove( "sv_survival_shove", "1", FCVAR_NOTIFY | FCVAR_REPLICA
 ConVar sv_survival_shove_damage( "sv_survival_shove_damage", "12", FCVAR_NOTIFY, "Damage of a shove." );
 ConVar sv_survival_shove_range( "sv_survival_shove_range", "72", FCVAR_NOTIFY, "Reach of a shove." );
 ConVar sv_survival_shove_cooldown( "sv_survival_shove_cooldown", "0.7", FCVAR_NOTIFY | FCVAR_REPLICATED, "Seconds between shoves." );
-ConVar sv_survival_shove_force( "sv_survival_shove_force", "320", FCVAR_NOTIFY, "Knockback speed given to small enemies." );
+ConVar sv_survival_shove_force( "sv_survival_shove_force", "110", FCVAR_NOTIFY, "Knockback speed given to small enemies." );
 
 void CHLSurvival_Player::UpdateShove( void )
 {
@@ -742,15 +742,14 @@ void CHLSurvival_Player::UpdateShove( void )
 
 			CTakeDamageInfo info( this, this, sv_survival_shove_damage.GetFloat(), DMG_CLUB );
 			info.SetDamagePosition( pEnt->WorldSpaceCenter() );
-			info.SetDamageForce( vecPush * 12000.0f );
+			info.SetDamageForce( vecPush * 6000.0f );
 			pNPC->TakeDamage( info );
 
 			if ( pNPC->IsAlive() )
 			{
 				// Stagger: interrupt whatever it was doing and shove it back.
 				pNPC->SetSchedule( SCHED_SMALL_FLINCH );
-				pNPC->SetGroundEntity( NULL );
-				pNPC->ApplyAbsVelocityImpulse( vecPush * sv_survival_shove_force.GetFloat() + Vector( 0, 0, 120.0f ) );
+				pNPC->ApplyAbsVelocityImpulse( vecPush * sv_survival_shove_force.GetFloat() );
 			}
 			bHitAnything = true;
 			continue;
