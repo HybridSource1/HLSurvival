@@ -18,6 +18,7 @@
 #include "survival_entities.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
+#include "survival_inventory.h"
 #include "tier0/memdbgon.h"
 
 ConVar sv_survival_headshot_bonus( "sv_survival_headshot_bonus", "0.5", FCVAR_NOTIFY, "Extra fraction of the kill reward for a headshot kill." );
@@ -254,40 +255,23 @@ bool CHLSurvivalRules::TryBuy( CHL2MP_Player *pPlayer, const char *pszItemId )
 	return true;
 }
 
-extern ConVar sv_survival_primary_limit;
-
+// Buying a weapon into a full category replaces one (the one in hand if it's
+// in that category).
 void CHLSurvivalRules::EnforcePrimarySlots( CHL2MP_Player *pPlayer, const char *pszNewWeapon )
 {
-	int iLimit = sv_survival_primary_limit.GetInt();
-	if ( iLimit <= 0 )
-		return;	// HL2-style: carry everything
-
-	if ( !SurvivalShop_IsPrimaryWeapon( pszNewWeapon ) || pPlayer->Weapon_OwnsThisType( pszNewWeapon ) )
+	if ( pPlayer->Weapon_OwnsThisType( pszNewWeapon ) )
 		return;
 
-	CBaseCombatWeapon *pPrimaries[MAX_WEAPONS];
-	int iPrimaries = 0;
-	for ( int i = 0; i < pPlayer->WeaponCount(); i++ )
-	{
-		CBaseCombatWeapon *pWeapon = pPlayer->GetWeapon( i );
-		if ( pWeapon && SurvivalShop_IsPrimaryWeapon( pWeapon->GetClassname() ) )
-			pPrimaries[iPrimaries++] = pWeapon;
-	}
-
-	if ( iPrimaries < iLimit )
+	int iCategory = Survival_GetWeaponCategory( pszNewWeapon );
+	int iLimit = Survival_GetCategorySlots( iCategory );
+	if ( iLimit <= 0 || Survival_CountWeaponsInCategory( pPlayer, iCategory ) < iLimit )
 		return;
 
-	// Replace the weapon in hand if it's a primary, otherwise the first one.
-	CBaseCombatWeapon *pReplace = pPrimaries[0];
-	CBaseCombatWeapon *pActive = pPlayer->GetActiveWeapon();
-	if ( pActive && SurvivalShop_IsPrimaryWeapon( pActive->GetClassname() ) )
-		pReplace = pActive;
-
-	if ( pReplace == pActive )
-	{
+	CBaseCombatWeapon *pReplace = Survival_GetWeaponToReplace( pPlayer, iCategory );
+	if ( !pReplace )
+		return;
+	if ( pReplace == pPlayer->GetActiveWeapon() )
 		pPlayer->ClearActiveWeapon();
-	}
-
 	pPlayer->Weapon_Detach( pReplace );
 	UTIL_Remove( pReplace );
 }

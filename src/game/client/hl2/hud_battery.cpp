@@ -92,6 +92,11 @@ void CHudBattery::VidInit( void )
 //-----------------------------------------------------------------------------
 bool CHudBattery::ShouldDraw( void )
 {
+#ifdef HLSURVIVAL
+	extern ConVar cl_survival_hud;
+	if ( cl_survival_hud.GetBool() )
+		return false;
+#endif
 	bool bNeedsDraw = ( m_iBat != m_iNewBat ) || ( GetAlpha() > 0 );
 
 	return ( bNeedsDraw && CHudElement::ShouldDraw() );

@@ -60,6 +60,11 @@ void CHudSuitPower::Reset( void )
 //-----------------------------------------------------------------------------
 bool CHudSuitPower::ShouldDraw()
 {
+#ifdef HLSURVIVAL
+	extern ConVar cl_survival_hud;
+	if ( cl_survival_hud.GetBool() )
+		return false;
+#endif
 	bool bNeedsDraw = false;
 
 	C_BaseHLPlayer *pPlayer = (C_BaseHLPlayer *)C_BasePlayer::GetLocalPlayer();

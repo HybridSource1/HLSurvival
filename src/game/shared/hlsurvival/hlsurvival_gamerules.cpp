@@ -18,6 +18,7 @@
 #include "survival_director.h"
 #include "survival_ai_util.h"
 #include "survival_shop.h"
+#include "survival_inventory.h"
 #include "ammodef.h"
 #include "precache_register.h"
 #endif
@@ -31,10 +32,11 @@ extern ISoundEmitterSystemBase *soundemitterbase;
 REGISTER_GAMERULES_CLASS( CHLSurvivalRules );
 
 // Shared (replicated) so the HUD can show the ready-up prompt.
+ConVar sv_survival_large_slots( "sv_survival_large_slots", "2", FCVAR_NOTIFY | FCVAR_REPLICATED, "Large weapons a player can carry (0 = no limit)." );
+ConVar sv_survival_small_slots( "sv_survival_small_slots", "2", FCVAR_NOTIFY | FCVAR_REPLICATED, "Small weapons (pistols) a player can carry (0 = no limit)." );
 ConVar sv_survival_ready_to_start( "sv_survival_ready_to_start", "1", FCVAR_NOTIFY | FCVAR_REPLICATED, "The first wave waits until every player has readied up (0 = start on a timer)." );
 
 #ifndef CLIENT_DLL
-ConVar sv_survival_primary_limit( "sv_survival_primary_limit", "0", FCVAR_NOTIFY | FCVAR_REPLICATED, "Max primary weapons a player can carry (0 = no limit, like HL2)." );
 ConVar sv_survival_friendly_fire( "sv_survival_friendly_fire", "0", FCVAR_NOTIFY | FCVAR_REPLICATED,
 	"Whether players can damage each other (their own explosives still hurt them)." );
 #endif
@@ -506,35 +508,18 @@ bool CHLSurvivalRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapo
 	if ( IsPlayerDowned( pPlayer ) )
 		return false;
 
-	// Two primary slots: picking up a third primary off the ground isn't allowed
-	// (buying one replaces a slot instead).
+	// Slot limits: 2 large, 2 small. (The +use pickup swaps instead of failing,
+	// and the shop replaces one; see survival_player.cpp / survival_economy.cpp.)
 	bool bCheatGive = false;
 #ifdef GAME_DLL
 	bCheatGive = g_bSurvivalCheatGive;
 #endif
-	int iLimit = sv_survival_primary_limit.GetInt();
-	if ( iLimit > 0 && !bCheatGive && SurvivalShop_IsPrimaryWeapon( pWeapon->GetClassname() ) && !pPlayer->Weapon_OwnsThisType( pWeapon->GetClassname() ) )
+	if ( !bCheatGive && !pPlayer->Weapon_OwnsThisType( pWeapon->GetClassname() ) )
 	{
-		int iPrimaries = 0;
-		for ( int i = 0; i < pPlayer->WeaponCount(); i++ )
-		{
-			CBaseCombatWeapon *pOwned = pPlayer->GetWeapon( i );
-			if ( pOwned && SurvivalShop_IsPrimaryWeapon( pOwned->GetClassname() ) )
-				iPrimaries++;
-		}
-
-		if ( iPrimaries >= iLimit )
-		{
-#ifdef GAME_DLL
-			static float s_flLastHint = 0.0f;
-			if ( gpGlobals->curtime - s_flLastHint > 2.0f )
-			{
-				s_flLastHint = gpGlobals->curtime;
-				ClientPrint( pPlayer, HUD_PRINTCENTER, UTIL_VarArgs( "You can only carry %d primary weapons", iLimit ) );
-			}
-#endif
+		int iCategory = Survival_GetWeaponCategory( pWeapon->GetClassname() );
+		int iLimit = Survival_GetCategorySlots( iCategory );
+		if ( iLimit > 0 && Survival_CountWeaponsInCategory( pPlayer, iCategory ) >= iLimit )
 			return false;
-		}
 	}
 
 	return BaseClass::CanHavePlayerItem( pPlayer, pWeapon );

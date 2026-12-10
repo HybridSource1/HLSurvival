@@ -29,6 +29,10 @@ class CHudAmmo : public CHudNumericDisplay, public CHudElement
 	DECLARE_CLASS_SIMPLE( CHudAmmo, CHudNumericDisplay );
 
 public:
+#ifdef HLSURVIVAL
+	// Replaced by the survival HUD (hud_survival_inventory.cpp) unless cl_survival_hud 0.
+	virtual bool ShouldDraw( void ) { extern ConVar cl_survival_hud; return !cl_survival_hud.GetBool() && CHudElement::ShouldDraw(); }
+#endif
 	CHudAmmo( const char *pElementName );
 	void Init( void );
 	void VidInit( void );
@@ -357,6 +361,10 @@ class CHudSecondaryAmmo : public CHudNumericDisplay, public CHudElement
 	DECLARE_CLASS_SIMPLE( CHudSecondaryAmmo, CHudNumericDisplay );
 
 public:
+#ifdef HLSURVIVAL
+	// Replaced by the survival HUD (hud_survival_inventory.cpp) unless cl_survival_hud 0.
+	virtual bool ShouldDraw( void ) { extern ConVar cl_survival_hud; return !cl_survival_hud.GetBool() && CHudElement::ShouldDraw(); }
+#endif
 	CHudSecondaryAmmo( const char *pElementName ) : BaseClass( NULL, "HudAmmoSecondary" ), CHudElement( pElementName )
 	{
 		m_iAmmo = -1;

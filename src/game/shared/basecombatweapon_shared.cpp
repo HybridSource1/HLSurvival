@@ -44,6 +44,9 @@
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
+#ifdef HLSURVIVAL
+#include "survival_inventory.h"
+#endif
 #include "tier0/memdbgon.h"
 
 // The minimum time a hud hint for a weapon should be on screen. If we switch away before
@@ -460,6 +463,10 @@ int CBaseCombatWeapon::GetWeaponFlags( void ) const
 //-----------------------------------------------------------------------------
 int CBaseCombatWeapon::GetSlot( void ) const
 {
+#ifdef HLSURVIVAL
+	// 1 = large weapons, 2 = small weapons, 3 = equipment (see survival_inventory.h)
+	return Survival_GetWeaponCategory( const_cast<CBaseCombatWeapon *>( this )->GetClassname() );
+#endif
 	return GetWpnData().iSlot;
 }
 

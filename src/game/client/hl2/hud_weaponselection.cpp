@@ -425,6 +425,12 @@ float CHudWeaponSelection::GetWeaponBoxAlpha( bool bSelected )
 //-------------------------------------------------------------------------
 void CHudWeaponSelection::Paint()
 {
+#ifdef HLSURVIVAL
+	// The survival loadout panel draws the selection instead.
+	extern ConVar cl_survival_hud;
+	if ( cl_survival_hud.GetBool() )
+		return;
+#endif
 	int width;
 	int xpos;
 	int ypos;

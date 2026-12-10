@@ -12,6 +12,7 @@
 #include "items.h"
 #include "in_buttons.h"
 #include "survival_pickup_shared.h"
+#include "survival_inventory.h"
 #include "ai_basenpc.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -606,6 +607,25 @@ void CHLSurvival_Player::ReleasePull( bool bTryGive )
 		if ( pWeapon )
 		{
 			bTaken = BumpWeapon( pWeapon );
+
+			// Category full: swap with the one in hand (or one of that kind).
+			if ( !bTaken && !Weapon_OwnsThisType( pWeapon->GetClassname() ) )
+			{
+				int iCategory = Survival_GetWeaponCategory( pWeapon->GetClassname() );
+				int iLimit = Survival_GetCategorySlots( iCategory );
+				CBaseCombatWeapon *pReplace = ( iLimit > 0 && Survival_CountWeaponsInCategory( this, iCategory ) >= iLimit ) ? Survival_GetWeaponToReplace( this, iCategory ) : NULL;
+				if ( pReplace )
+				{
+					Vector vecFwd;
+					EyeVectors( &vecFwd );
+					Vector vecToss = vecFwd * 120.0f + Vector( 0, 0, 80.0f );
+					Weapon_Drop( pReplace, NULL, &vecToss );
+					pWeapon->RemoveSolidFlags( FSOLID_NOT_SOLID );
+					bTaken = BumpWeapon( pWeapon );
+					if ( bTaken )
+						Weapon_Switch( pWeapon );
+				}
+			}
 		}
 		else if ( pItem )
 		{

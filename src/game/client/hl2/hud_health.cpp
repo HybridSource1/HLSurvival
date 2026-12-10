@@ -44,6 +44,10 @@ class CHudHealth : public CHudElement, public CHudNumericDisplay
 	DECLARE_CLASS_SIMPLE( CHudHealth, CHudNumericDisplay );
 
 public:
+#ifdef HLSURVIVAL
+	// Replaced by the survival HUD (hud_survival_inventory.cpp) unless cl_survival_hud 0.
+	virtual bool ShouldDraw( void ) { extern ConVar cl_survival_hud; return !cl_survival_hud.GetBool() && CHudElement::ShouldDraw(); }
+#endif
 	CHudHealth( const char *pElementName );
 	virtual void Init( void );
 	virtual void VidInit( void );
